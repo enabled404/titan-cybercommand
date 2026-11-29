@@ -165,11 +165,15 @@ export async function GET(request: Request) {
         dnsProvider,
         dnssec: dnssecValidated,
         caa: caaEnforced,
-        txt: txtStrings,
-        dmarc: dmarcStrings,
+        txt: txtStrings.slice(0, 32).map((s) => s.slice(0, 512)),
+        dmarc: dmarcStrings.slice(0, 8).map((s) => s.slice(0, 512)),
         partial: !aRes || !txtRes || !dmarcRes || !mxRes,
         virustotal: vtStats
-          ? { ...vtStats, reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}` }
+          ? {
+              ...vtStats,
+              queriedDomain: apexDomain,
+              reportUrl: vtStats.reportUrl,
+            }
           : {
               reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}`,
             },

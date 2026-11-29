@@ -15,7 +15,9 @@ import { computeCyberPosture } from "@/lib/readiness";
 import { defangUrl, parseCompromisedIps, parseOpenPhishFeed } from "@/lib/sources/telemetry";
 import { inferCountryFromAsn, normalizeUtcTimestamp } from "@/lib/sources/botnets";
 import { buildC2Stix21Bundle, buildMatrixStix21Bundle } from "@/lib/stix";
-import { extractCaaPresent, fingerprintDnsProvider, isPublicIpv4, normalizeReconDomain } from "@/lib/recon";
+import { correlateReconIntel, deriveApexDomain, extractCaaPresent, fingerprintDnsProvider, isPublicIpv4, normalizeReconDomain } from "@/lib/recon";
+import { isAuthorizedCron } from "@/lib/http/cron";
+import { isAllowedOrigin } from "@/lib/http/origin";
 import { requestLimits } from "@/lib/http/request-limits";
 import { useSituation } from "@/stores/situation";
 import type { BotnetC2Node, Snapshot } from "@/lib/types";
@@ -407,5 +409,139 @@ describe("API Endpoint Hardening & Store State", () => {
       if (prevKey !== undefined) process.env.VIRUSTOTAL_API_KEY = prevKey;
       else delete process.env.VIRUSTOTAL_API_KEY;
     }
+  });
+
+  it("treats shared hosting public suffixes and extended ccTLDs as independent origins without leaking platform CVEs", () => {
+    expect(deriveApexDomain("asteriod-v7.github.io")).toBe("asteriod-v7.github.io");
+    expect(deriveApexDomain("ads-6mgu.vercel.app")).toBe("ads-6mgu.vercel.app");
+    expect(deriveApexDomain("phish.pages.dev")).toBe("phish.pages.dev");
+    expect(deriveApexDomain("sub.tenant.workers.dev")).toBe("tenant.workers.dev");
+    expect(deriveApexDomain("portal.bank.co.in")).toBe("bank.co.in");
+
+    const snap: Snapshot = {
+      generatedAt: "2026-11-29T00:00:00Z",
+      incidents: [],
+      kev: [
+        {
+          cve: "CVE-2026-1234",
+          vendor: "GitHub",
+          product: "Enterprise Server",
+          name: "GitHub Enterprise RCE",
+          description: "RCE",
+          kev: true,
+          ransomware: false,
+          references: [],
+        },
+      ],
+      trending: [],
+      fresh: [],
+      malware: [],
+      outages: [],
+      stats: {
+        incidents24h: 0,
+        incidents7d: 0,
+        confirmed7d: 0,
+        claimed7d: 0,
+        countries7d: 0,
+        kevAdded30d: 1,
+        criticalCves72h: 0,
+        malware72h: 0,
+        outagesActive: 0,
+      },
+      feeds: {},
+    };
+    const corr = correlateReconIntel("phishing-demo.github.io", snap);
+    expect(corr.cves).toEqual([]);
+    expect(corr.incidents).toEqual([]);
+  });
+
+  it("enforces constant-time CRON_SECRET verification and blocks cross-site CSRF on mutable endpoints", async () => {
+    const prevCron = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "super-secret-cron-token-12345";
+    try {
+      expect(
+        isAuthorizedCron(new Request("http://localhost:3000/api/cron/brief", { headers: { Authorization: "Bearer super-secret-cron-token-12345" } })),
+      ).toBe(true);
+      expect(
+        isAuthorizedCron(new Request("http://localhost:3000/api/cron/brief", { headers: { Authorization: "Bearer wrong" } })),
+      ).toBe(false);
+      expect(isAuthorizedCron(new Request("http://localhost:3000/api/cron/brief"))).toBe(false);
+    } finally {
+      if (prevCron !== undefined) process.env.CRON_SECRET = prevCron;
+      else delete process.env.CRON_SECRET;
+    }
+
+    expect(
+      isAllowedOrigin(new Request("http://localhost:3000/api/auth/logout", { method: "POST", headers: { Origin: "https://evil.example" } })),
+    ).toBe(false);
+    expect(
+      isAllowedOrigin(new Request("http://localhost:3000/api/auth/logout", { method: "POST", headers: { "Sec-Fetch-Site": "cross-site" } })),
+    ).toBe(false);
+    expect(
+      isAllowedOrigin(new Request("http://localhost:3000/api/auth/logout", { method: "POST", headers: { Origin: "http://localhost:3000", "Sec-Fetch-Site": "same-origin" } })),
+    ).toBe(true);
+
+    const logout = await import("@/app/api/auth/logout/route");
+    const csrfLogout = await logout.POST(
+      new Request("http://localhost:3000/api/auth/logout", { method: "POST", headers: { Origin: "https://evil.example" } }),
+    );
+    expect(csrfLogout.status).toBe(403);
+    expect(csrfLogout.headers.get("Clear-Site-Data")).toBeNull();
+
+    const track = await import("@/app/api/track/route");
+    const csrfTrack = await track.POST(
+      new Request("http://localhost:3000/api/track", {
+        method: "POST",
+        headers: { "Sec-Fetch-Site": "cross-site" },
+        body: JSON.stringify({ event: "share" }),
+      }),
+    );
+    expect(csrfTrack.status).toBe(403);
+  });
+
+  it("handles IPv6 C2 nodes and skips malformed blank IPs in STIX 2.1 matrix bundles", () => {
+    const ipv6Node: BotnetC2Node = {
+      id: "c2-v6-1",
+      ip: "2001:db8::42",
+      port: 8443,
+      framework: "Cobalt Strike Beacon",
+      asn: "Example Transit",
+      country: "DE",
+      lat: 52.5,
+      lon: 13.4,
+      lastSeen: "2026-11-29T00:00:00Z",
+      status: "active",
+    };
+    const v6Bundle = buildC2Stix21Bundle(ipv6Node, "2026-11-29T00:00:00Z");
+    const indicator = v6Bundle.objects[0] as { pattern: string };
+    expect(indicator.pattern).toBe("[ipv6-addr:value = '2001:db8::42'] AND [network-traffic:dst_port = 8443]");
+
+    const malformedNode: BotnetC2Node = { ...ipv6Node, id: "c2-bad", ip: "!!!invalid!!!" };
+    const snap: Snapshot = {
+      generatedAt: "2026-11-29T00:00:00Z",
+      incidents: [],
+      kev: [],
+      trending: [],
+      fresh: [],
+      malware: [],
+      outages: [],
+      botnetC2s: [malformedNode],
+      stats: {
+        incidents24h: 0,
+        incidents7d: 0,
+        confirmed7d: 0,
+        claimed7d: 0,
+        countries7d: 0,
+        kevAdded30d: 0,
+        criticalCves72h: 0,
+        malware72h: 0,
+        outagesActive: 0,
+      },
+      feeds: {},
+    };
+    const matrixBundle = buildMatrixStix21Bundle(snap);
+    // Malformed C2 indicator is skipped; falls back to identity object
+    expect(matrixBundle.objects.some((o) => o.type === "indicator")).toBe(false);
+    expect(matrixBundle.objects.some((o) => o.type === "identity")).toBe(true);
   });
 });

@@ -37,7 +37,57 @@ export function isPublicIpv4(input: string): boolean {
   return true;
 }
 const GENERIC_LABELS = new Set(["www", "mail", "smtp", "imap", "pop", "app", "api", "cdn", "ns1", "ns2", "blog", "shop", "dev", "staging", "portal", "login", "auth", "com", "org", "net", "edu", "gov", "io", "co", "uk"]);
-const SECOND_LEVEL_SUFFIXES = new Set(["co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.jp", "ne.jp", "co.nz", "com.br", "com.sg"]);
+const SECOND_LEVEL_SUFFIXES = new Set([
+  // Country second-level public suffixes
+  "co.uk",
+  "org.uk",
+  "ac.uk",
+  "gov.uk",
+  "com.au",
+  "net.au",
+  "org.au",
+  "gov.au",
+  "edu.au",
+  "co.jp",
+  "ne.jp",
+  "co.nz",
+  "com.br",
+  "com.sg",
+  "co.in",
+  "net.in",
+  "org.in",
+  "com.cn",
+  "com.mx",
+  "co.za",
+  "co.kr",
+  "com.tw",
+  "com.hk",
+  "co.il",
+  "com.tr",
+  "com.ar",
+  "com.co",
+  // Multi-tenant shared hosting suffixes (each tenant subdomain is an independent origin)
+  "github.io",
+  "vercel.app",
+  "pages.dev",
+  "netlify.app",
+  "workers.dev",
+  "web.app",
+  "firebaseapp.com",
+  "herokuapp.com",
+  "azurewebsites.net",
+  "cloudfront.net",
+  "appspot.com",
+  "weebly.com",
+  "gitbook.io",
+  "blogspot.com",
+  "wordpress.com",
+  "substack.com",
+  "amazonaws.com",
+  "fly.dev",
+  "onrender.com",
+  "railway.app",
+]);
 
 export interface ReconCorrelation {
   incidents: { title: string; status: string; date: string }[];
@@ -81,14 +131,18 @@ function escapeRegex(value: string): string {
 }
 
 function extractBrandTokens(domain: string): string[] {
-  const apex = deriveApexDomain(domain);
-  const parts = apex.split(".");
-  const primary = parts[0] ?? "";
+  const clean = domain.replace(/^www\./, "");
+  const apex = deriveApexDomain(clean);
+  const apexParts = apex.split(".");
+  const primary = apexParts[0] ?? "";
+  // Strip the public suffix (1 label for normal TLDs, 2 labels for multi-part/shared-hosting suffixes)
+  const suffixLabels = SECOND_LEVEL_SUFFIXES.has(apexParts.slice(-2).join(".")) && apexParts.length >= 3 ? 2 : 1;
+  const hostLabels = clean.split(".").slice(0, -suffixLabels);
   const tokens = new Set<string>();
   if (primary.length >= 4 && !GENERIC_LABELS.has(primary)) {
     tokens.add(primary);
   }
-  for (const label of domain.split(".")) {
+  for (const label of hostLabels) {
     if (label.length >= 5 && !GENERIC_LABELS.has(label)) {
       tokens.add(label);
     }

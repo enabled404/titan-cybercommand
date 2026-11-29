@@ -230,12 +230,20 @@ export function AmIAffectedHero({
         }
       }
 
-      // Incident historical match guidance
+      // Incident historical match guidance (keep confirmed, reported, and claimed distinct)
       if (intel.incidents.length > 0) {
+        const confirmedCount = intel.incidents.filter((i) => i.status === "confirmed").length;
+        const reportedOrClaimed = intel.incidents.length - confirmedCount;
+        const breakdown =
+          confirmedCount > 0 && reportedOrClaimed > 0
+            ? `${confirmedCount} confirmed and ${reportedOrClaimed} reported/claimed`
+            : confirmedCount > 0
+              ? `${confirmedCount} confirmed`
+              : `${reportedOrClaimed} reported or unverified claimed`;
         priorities.push({
-          priority: "P2 HIGH",
-          title: "Verified Cyber Breach Response",
-          action: `Domain matched ${intel.incidents.length} verified security incident(s). Rotate administrative credentials and inspect gateway logs.`,
+          priority: confirmedCount > 0 ? "P1 CRITICAL" : "P2 HIGH",
+          title: confirmedCount > 0 ? "Confirmed Incident Response" : "Correlated Incident Activity",
+          action: `Domain matched ${breakdown} security incident(s) in the active snapshot. Verify source status, rotate privileged credentials, and inspect gateway logs.`,
         });
       }
 

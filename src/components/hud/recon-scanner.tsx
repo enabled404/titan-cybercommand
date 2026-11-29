@@ -48,6 +48,7 @@ interface VirusTotalReconData {
   harmless?: number;
   undetected?: number;
   reputation?: number;
+  queriedDomain?: string;
   reportUrl: string;
 }
 
@@ -377,7 +378,7 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
       `DMARC Policy (_dmarc): ${dmarcSummary}`,
       ...(typeof result.virustotal?.malicious === "number"
         ? [
-            `VirusTotal Consensus: ${result.virustotal.malicious} malicious, ${result.virustotal.suspicious ?? 0} suspicious, ${result.virustotal.harmless ?? 0} harmless`,
+            `VirusTotal Consensus${result.virustotal.queriedDomain && result.virustotal.queriedDomain !== result.domain ? ` (${result.virustotal.queriedDomain} apex)` : ""}: ${result.virustotal.malicious} malicious, ${result.virustotal.suspicious ?? 0} suspicious, ${result.virustotal.harmless ?? 0} harmless`,
           ]
         : []),
       result.incidents.length > 0
@@ -778,6 +779,9 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-cyan-300">
                     VirusTotal Multi-Engine Consensus
+                    {result.virustotal.queriedDomain && result.virustotal.queriedDomain !== result.domain
+                      ? ` (${result.virustotal.queriedDomain} apex)`
+                      : ""}
                   </span>
                   <a
                     href={result.virustotal.reportUrl}
