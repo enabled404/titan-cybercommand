@@ -71,12 +71,12 @@ async function record() {
   };
 
   // ==========================================
-  // SCENE 1: Global Ballistic Swarm & Command Overview (90 frames ~ 5.6s)
+  // SCENE 1: Global 3D Ballistic Swarm, Solar Terminator, Orbital & Subsea HUD (90 frames ~ 5.6s)
   // ==========================================
-  console.log("Recording Scene 1: Spherical Great Circle Swarm & Reticle (90 frames)...");
+  console.log("Recording Scene 1: Global Command Overview, Solar Terminator & Ballistics (90 frames)...");
   for (let i = 0; i < 90; i++) {
     const framePath = await captureFrame();
-    if (i === 40) {
+    if (i === 42) {
       const outShot = path.join(OUT_DIR, "screenshot.png");
       const pubShot = path.join(PUBLIC_DOCS, "screenshot.png");
       fs.copyFileSync(framePath, outShot);
@@ -87,103 +87,117 @@ async function record() {
   }
 
   // ==========================================
-  // SCENE 2: Tactical US Deep Zoom & Incident Dossier (100 frames ~ 6.2s)
+  // SCENE 2: Theater Preset Jump & Botnet C2 Beacon Inspector (95 frames ~ 5.9s)
   // ==========================================
-  console.log("Recording Scene 2: Tactical US Zoom & Incident Pins (100 frames)...");
+  console.log("Recording Scene 2: Global Theater Jump & Botnet C2 Beacon Inspector (95 frames)...");
   try {
-    // Collapse sidebar to frame the full 3D globe with NASA Black Marble night lights
+    // Jump via TheaterBar preset to EUROPE
     await page.evaluate(() => {
-      const closeBtn = document.querySelector("button[data-sidebar-close]");
-      closeBtn?.click();
-    });
-    await sleep(300);
-
-    // Fly camera smoothly to the United States
-    await page.evaluate(() => {
-      const map = window.__map;
-      if (map) {
-        map.flyTo({
-          center: [-98.0, 38.5],
-          zoom: 3.75,
-          pitch: 34,
-          bearing: -4,
-          duration: 2200,
-          essential: true,
-        });
-      }
+      const btn = Array.from(document.querySelectorAll('nav[aria-label="Global theater camera presets"] button')).find(
+        (b) => (b.textContent || "").trim() === "EUROPE"
+      );
+      btn?.click();
     });
 
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 38; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Click an incident tag to inspect dossier
+    // Switch sidebar tab to C2 and click first live C2 beacon to open C2 Inspector (Suricata + Firewall + STIX)
     await page.evaluate(() => {
-      const pins = Array.from(document.querySelectorAll("button, [role='button'], div"));
-      const targetPin = pins.find((el) => {
-        const txt = el.textContent || "";
-        return txt.includes("Home Instead") || txt.includes("Walgreen") || txt.includes("Alo Yoga") || txt.includes("VF");
-      });
-      targetPin?.click();
+      const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+      const c2Tab = tabs.find((t) => /^\s*C2/i.test(t.textContent || ""));
+      c2Tab?.click();
+    });
+    await sleep(400);
+
+    await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll("aside button, #map-sidebar button")).find((b) =>
+        (b.textContent || "").trim() === "TRACK"
+      );
+      btn?.click();
     });
 
-    for (let i = 0; i < 50; i++) {
+    for (let i = 0; i < 57; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Dismiss dossier
+    // Dismiss C2 inspector
     await page.keyboard.press("Escape");
-    await sleep(300);
+    await sleep(350);
   } catch (err) {
     console.log("Scene 2 note:", err.message);
   }
 
   // ==========================================
-  // SCENE 3: Target Recon Passive OSINT Live Probing (95 frames ~ 5.9s)
+  // SCENE 3: Global Cyber Threat Matrix & Live Sensor IoCs (95 frames ~ 5.9s)
   // ==========================================
-  console.log("Recording Scene 3: Target Recon OSINT Scanner (95 frames)...");
+  console.log("Recording Scene 3: Global Cyber Threat Matrix & SANS/OpenPhish IoCs (95 frames)...");
   try {
-    // Open Recon modal
-    await page.evaluate(() => {
-      const buttons = Array.from(document.querySelectorAll("button"));
-      const btn = buttons.find((b) => /\brecon\b/i.test(b.textContent || ""));
-      btn?.click();
-    });
+    await page.keyboard.press("x");
     await sleep(600);
 
-    // Select tesla.com preset
-    await page.evaluate(() => {
-      const buttons = Array.from(document.querySelectorAll("dialog[open] button"));
-      const preset = buttons.find((b) => (b.textContent || "").includes("tesla.com"));
-      preset?.click();
-    });
-
-    for (let i = 0; i < 95; i++) {
+    for (let i = 0; i < 45; i++) {
       await captureFrame();
-      await sleep(45);
+      await sleep(40);
     }
 
-    // Close Recon modal
+    // Switch to Live IoCs & Sectors tab inside Threat Matrix
+    await page.evaluate(() => {
+      const tabs = Array.from(document.querySelectorAll('dialog[open] [role="tab"]'));
+      const iocTab = tabs.find((t) => /Live IoCs/i.test(t.textContent || ""));
+      iocTab?.click();
+    });
+    await sleep(300);
+
+    for (let i = 0; i < 50; i++) {
+      await captureFrame();
+      await sleep(40);
+    }
+
     await page.keyboard.press("Escape");
-    await sleep(400);
+    await sleep(350);
   } catch (err) {
     console.log("Scene 3 note:", err.message);
   }
 
   // ==========================================
-  // SCENE 4: WarGames Contagion Cascade & Countermeasure Victory (100 frames ~ 6.2s)
+  // SCENE 4: Target Recon Passive OSINT Probing (85 frames ~ 5.3s)
   // ==========================================
-  console.log("Recording Scene 4: WarGames Cascade & Defense Active (100 frames)...");
+  console.log("Recording Scene 4: Target Recon OSINT Scanner (85 frames)...");
   try {
-    // Open WarGames modal
+    await page.keyboard.press("r");
+    await sleep(550);
+
+    // Probe cloudflare.com or tesla.com preset
     await page.evaluate(() => {
-      const buttons = Array.from(document.querySelectorAll("button"));
-      const btn = buttons.find((b) => /\bwargames\b/i.test(b.textContent || ""));
-      btn?.click();
+      const buttons = Array.from(document.querySelectorAll("dialog[open] button"));
+      const preset =
+        buttons.find((b) => (b.textContent || "").includes("cloudflare.com")) ||
+        buttons.find((b) => (b.textContent || "").includes("tesla.com"));
+      preset?.click();
     });
-    await sleep(600);
+
+    for (let i = 0; i < 85; i++) {
+      await captureFrame();
+      await sleep(45);
+    }
+
+    await page.keyboard.press("Escape");
+    await sleep(350);
+  } catch (err) {
+    console.log("Scene 4 note:", err.message);
+  }
+
+  // ==========================================
+  // SCENE 5: WarGames Cascade, Countermeasure Defense & Cinematic Patrol (95 frames ~ 5.9s)
+  // ==========================================
+  console.log("Recording Scene 5: WarGames Cascade, Defense & Cinematic Patrol (95 frames)...");
+  try {
+    await page.keyboard.press("w");
+    await sleep(550);
 
     // Initiate Cascade
     await page.evaluate(() => {
@@ -192,89 +206,48 @@ async function record() {
       initBtn?.click();
     });
 
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 28; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Close dialog to see floating map HUD on globe
+    // Close modal to reveal live global cascade HUD
     await page.keyboard.press("Escape");
-    await sleep(400);
+    await sleep(300);
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 16; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Click DEPLOY COUNTERMEASURE on floating map HUD
+    // Deploy automated countermeasure
     await page.evaluate(() => {
       const buttons = Array.from(document.querySelectorAll("button"));
       const deployBtn = buttons.find((b) => (b.textContent || "").includes("DEPLOY COUNTERMEASURE"));
       deployBtn?.click();
     });
 
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 26; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Stop wargame simulation
+    // Stop wargame simulation and close with brief Cinematic Patrol orbit
     await page.evaluate(() => {
-      const stopBtn = document.querySelector("button[aria-label=\"Stop simulation\"]");
+      const stopBtn = document.querySelector('button[aria-label="Stop simulation"]');
       stopBtn?.click();
     });
+    await sleep(250);
+
+    await page.keyboard.press("p");
     await sleep(300);
-  } catch (err) {
-    console.log("Scene 4 note:", err.message);
-  }
 
-  // ==========================================
-  // SCENE 5: Cinematic Drone Patrol & Interactive Omnibox Search (95 frames ~ 5.9s)
-  // ==========================================
-  console.log("Recording Scene 5: Cinematic Patrol & Omnibox Autocomplete (95 frames)...");
-  try {
-    // Activate Patrol mode
-    await page.keyboard.press("c");
-    await sleep(600);
-
-    for (let i = 0; i < 45; i++) {
+    for (let i = 0; i < 25; i++) {
       await captureFrame();
       await sleep(40);
     }
 
-    // Instant 25ms Escape exit
     await page.keyboard.press("Escape");
-    await sleep(300);
-
-    // Restore hero camera view
-    await page.evaluate(() => {
-      const map = window.__map;
-      if (map) {
-        map.flyTo({
-          center: [15, 25],
-          zoom: 1.8,
-          pitch: 0,
-          bearing: 0,
-          duration: 1500,
-          essential: true,
-        });
-      }
-    });
-
-    // Reopen sidebar and focus Omnibox
-    await page.evaluate(() => {
-      const showBtn = Array.from(document.querySelectorAll("button")).find((b) => (b.textContent || "").includes("Show sidebar"));
-      showBtn?.click();
-    });
-    await sleep(200);
-
-    await page.focus("#main-omnibox-input");
-    await page.type("#main-omnibox-input", "Fortinet", { delay: 40 });
-
-    for (let i = 0; i < 50; i++) {
-      await captureFrame();
-      await sleep(40);
-    }
   } catch (err) {
     console.log("Scene 5 note:", err.message);
   }
@@ -315,7 +288,7 @@ async function record() {
 
   // 4. Generate high-quality optimized GIF for GitHub README preview
   execSync(
-    `"${FFMPEG_PATH}" -y -i "${mp4Path}" -vf "fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer" "${gifPath}"`,
+    `"${FFMPEG_PATH}" -y -i "${mp4Path}" -vf "fps=10,scale=760:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=112[p];[s1][p]paletteuse=dither=bayer" "${gifPath}"`,
     { stdio: "inherit" }
   );
 
