@@ -187,6 +187,37 @@ export interface BotnetC2Node {
   uriPath?: string;
 }
 
+export type InfoConLevel = "green" | "yellow" | "orange" | "red";
+
+export interface DShieldTopIp {
+  rank: number;
+  ip: string;
+  reports: number;
+  targets: number;
+}
+
+export interface PhishingSample {
+  /** Defanged URL (hxxp/hxxps with bracketed dot) for safe display without live clicks. */
+  defangedUrl: string;
+  domain: string;
+  brand?: string;
+}
+
+export interface PhishingTelemetry {
+  activeUrls: number;
+  uniqueDomains: number;
+  topBrands: { brand: string; count: number }[];
+  samples: PhishingSample[];
+}
+
+export interface LiveTelemetry {
+  infocon: InfoConLevel;
+  dshieldTopIps: DShieldTopIp[];
+  phishing: PhishingTelemetry;
+  compromisedHostsCount: number;
+  compromisedSample: string[];
+}
+
 export interface SnapshotStats {
   incidents24h: number;
   incidents7d: number;
@@ -202,6 +233,9 @@ export interface SnapshotStats {
   cisaAdvisoriesActive?: number;
   breakingWireCount?: number;
   botnetC2Count?: number;
+  infoconStatus?: InfoConLevel;
+  activePhishingCount?: number;
+  compromisedHostsCount?: number;
 }
 
 export interface Snapshot {
@@ -217,6 +251,7 @@ export interface Snapshot {
   cisaAdvisories?: CisaAdvisory[];
   wireBulletins?: WireBulletin[];
   botnetC2s?: BotnetC2Node[];
+  telemetry?: LiveTelemetry;
   stats: SnapshotStats;
   brief?: DailyBrief;
   /** Which upstream feeds answered on this refresh. */

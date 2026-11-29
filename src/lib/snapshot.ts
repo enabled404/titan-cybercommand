@@ -8,6 +8,7 @@ import { reserveReviewedMembership, resolveReviewedAdvisories } from "@/lib/sour
 import { buildIncidents } from "@/lib/pipeline";
 import { getLatestBrief, getOutages } from "@/lib/sources/context";
 import { getBotnetC2s } from "@/lib/sources/botnets";
+import { EMPTY_LIVE_TELEMETRY, getLiveTelemetry } from "@/lib/sources/telemetry";
 import {
   getCisaAdvisories,
   getDarkWebCartelStats,
@@ -28,7 +29,7 @@ import {
   getMalwarePackages,
   getRecentCriticalCves,
 } from "@/lib/sources/vulns";
-import type { BotnetC2Node, CisaAdvisory, Incident, Snapshot, Vuln, WireBulletin } from "@/lib/types";
+import type { BotnetC2Node, CisaAdvisory, Incident, LiveTelemetry, Snapshot, Vuln, WireBulletin } from "@/lib/types";
 
 const DAY = 86_400_000;
 
@@ -106,6 +107,7 @@ async function buildSnapshot(): Promise<Snapshot> {
     cartelStats,
     cisaData,
     botnetC2s,
+    liveTelemetry,
   ] = await Promise.all([
     settle(feeds, "CISA KEV", getKevCatalog, [] as Vuln[], len),
     settle(feeds, "NVD", () => getRecentCriticalCves(3), [] as Vuln[], len),
@@ -126,6 +128,13 @@ async function buildSnapshot(): Promise<Snapshot> {
     settle(feeds, "Dark web radar", getDarkWebCartelStats, null, (s) => (s ? s.groupsOnline : 0)),
     settle(feeds, "CISA advisories", getCisaAdvisories, { advisories: [] as CisaAdvisory[], candidates: [] as Candidate[] }, (c) => c.advisories.length),
     settle(feeds, "Botnet C2 beacons", getBotnetC2s, [] as BotnetC2Node[], len),
+    settle(
+      feeds,
+      "SANS ISC & OpenPhish",
+      getLiveTelemetry,
+      EMPTY_LIVE_TELEMETRY as LiveTelemetry,
+      (t) => t.dshieldTopIps.length + t.phishing.activeUrls + t.compromisedHostsCount,
+    ),
   ]);
 
   const live = await buildIncidents([...news, ...sweeps, ...sec, ...claims, ...wireData.candidates], { wikidataMs: WIKIDATA_MS });
@@ -214,6 +223,7 @@ async function buildSnapshot(): Promise<Snapshot> {
     cisaAdvisories: cisaData.advisories,
     wireBulletins: wireData.bulletins,
     botnetC2s,
+    telemetry: liveTelemetry,
     brief: brief ?? (seed.brief as unknown as Snapshot["brief"] | null) ?? undefined,
     stats: {
       incidents24h: incidents.filter((incident) => recent(incident.date, 1)).length,
@@ -230,6 +240,9 @@ async function buildSnapshot(): Promise<Snapshot> {
       cisaAdvisoriesActive: cisaData.advisories.length,
       breakingWireCount: wireData.bulletins.length,
       botnetC2Count: botnetC2s.length,
+      infoconStatus: liveTelemetry.infocon,
+      activePhishingCount: liveTelemetry.phishing.activeUrls,
+      compromisedHostsCount: liveTelemetry.compromisedHostsCount,
     },
     feeds,
   };
@@ -270,13 +283,14 @@ export type ClientSnapshot = Pick<
   | "cisaAdvisories"
   | "wireBulletins"
   | "botnetC2s"
+  | "telemetry"
   | "stats"
   | "feeds"
 >;
 
 export function toClientSnapshot(snapshot: Snapshot): ClientSnapshot {
-  const { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, stats, feeds } = snapshot;
-  return { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, stats, feeds };
+  const { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, telemetry, stats, feeds } = snapshot;
+  return { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, telemetry, stats, feeds };
 }
 
 /** Full KEV catalogue for lookups (CVE pages, stack checks). */

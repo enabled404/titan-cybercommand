@@ -1,4 +1,4 @@
-import type { Incident } from "@/lib/types";
+import type { BotnetC2Node, Incident, Snapshot } from "@/lib/types";
 
 function fnvHash(seed: string, salt: number): number {
   let h = 2166136261 ^ salt;
@@ -106,5 +106,230 @@ export function buildStix21Bundle(incident: Incident, timestamp = new Date().toI
         ],
       })),
     ],
+  };
+}
+
+function toStixTimestamp(raw: string | undefined, fallback: string): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  const spaceMatch = /^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2}:\d{2})(?:\s*UTC)?$/i.exec(trimmed);
+  const candidate = spaceMatch
+    ? `${spaceMatch[1]}T${spaceMatch[2]}Z`
+    : /^\d{4}-\d{2}-\d{2}$/.test(trimmed)
+      ? `${trimmed}T00:00:00Z`
+      : trimmed;
+  const ms = Date.parse(candidate);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : fallback;
+}
+
+function clampPort(raw: unknown): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 443;
+}
+
+function ipPatternFor(safeIp: string, port?: number): string {
+  const addrType = safeIp.includes(":") ? "ipv6-addr" : "ipv4-addr";
+  if (port !== undefined) {
+    return `[${addrType}:value = '${safeIp}'] AND [network-traffic:dst_port = ${port}]`;
+  }
+  return `[${addrType}:value = '${safeIp}']`;
+}
+
+/**
+ * Generates a spec-compliant STIX 2.1 bundle for a tracked Botnet / C2 beacon node.
+ */
+export function buildC2Stix21Bundle(node: BotnetC2Node, timestamp = new Date().toISOString()) {
+  const ts = toStixTimestamp(timestamp, new Date().toISOString());
+  const validFrom = toStixTimestamp(node.lastSeen, ts);
+  const safeIp = node.ip.replace(/[^0-9a-fA-F:.]/g, "");
+  const port = clampPort(node.port);
+  const indicatorId = `indicator--${deterministicStixUuid("c2-indicator", `${safeIp}:${port}`)}`;
+  const infraId = `infrastructure--${deterministicStixUuid("c2-infra", node.id)}`;
+  const malwareId = `malware--${deterministicStixUuid("c2-malware", node.framework.toLowerCase())}`;
+
+  const telemetryParts = [
+    `Beacon: ${node.beaconType ?? "HTTPS"}`,
+    node.uriPath ? `URI: ${node.uriPath}` : null,
+    node.sleepTime !== undefined ? `Sleep: ${node.sleepTime}ms` : null,
+    node.jitter !== undefined ? `Jitter: ${node.jitter}%` : null,
+  ].filter(Boolean);
+
+  return {
+    type: "bundle",
+    id: `bundle--${randomUuid()}`,
+    spec_version: "2.1",
+    objects: [
+      {
+        type: "indicator",
+        spec_version: "2.1",
+        id: indicatorId,
+        created: ts,
+        modified: ts,
+        name: `C2 Endpoint: ${safeIp}:${port} (${node.framework})`,
+        description: `Tracked ${node.framework} command-and-control server on ${node.asn ?? "unattributed ASN"} (${node.country === "XX" ? "Unattributed" : node.country}).`,
+        indicator_types: ["malicious-activity", "command-and-control"],
+        pattern: ipPatternFor(safeIp, port),
+        pattern_type: "stix",
+        valid_from: validFrom,
+        confidence: node.status === "active" ? 85 : 55,
+      },
+      {
+        type: "infrastructure",
+        spec_version: "2.1",
+        id: infraId,
+        created: ts,
+        modified: ts,
+        name: `${node.framework} C2 (${safeIp})`,
+        infrastructure_types: ["command-and-control"],
+        description: telemetryParts.join(" | "),
+      },
+      {
+        type: "malware",
+        spec_version: "2.1",
+        id: malwareId,
+        created: ts,
+        modified: ts,
+        name: node.framework,
+        is_family: true,
+        malware_types: ["remote-access-trojan", "backdoor"],
+      },
+      {
+        type: "relationship",
+        spec_version: "2.1",
+        id: `relationship--${deterministicStixUuid("c2-rel-indicates", `${indicatorId}:${infraId}`)}`,
+        created: ts,
+        modified: ts,
+        relationship_type: "indicates",
+        source_ref: indicatorId,
+        target_ref: infraId,
+      },
+      {
+        type: "relationship",
+        spec_version: "2.1",
+        id: `relationship--${deterministicStixUuid("c2-rel-hosts", `${infraId}:${malwareId}`)}`,
+        created: ts,
+        modified: ts,
+        relationship_type: "hosts",
+        source_ref: infraId,
+        target_ref: malwareId,
+      },
+    ],
+  };
+}
+
+/**
+ * Generates a spec-compliant STIX 2.1 Threat Intelligence Report bundle from the live snapshot matrix.
+ */
+export function buildMatrixStix21Bundle(snapshot: Snapshot, timestamp = snapshot.generatedAt) {
+  const ts = toStixTimestamp(timestamp, new Date().toISOString());
+  const seenIds = new Set<string>();
+
+  const c2Objects = (snapshot.botnetC2s ?? [])
+    .slice(0, 15)
+    .map((node) => {
+      const safeIp = node.ip.replace(/[^0-9a-fA-F:.]/g, "");
+      const port = clampPort(node.port);
+      const id = `indicator--${deterministicStixUuid("matrix-c2", `${safeIp}:${port}`)}`;
+      if (seenIds.has(id)) return null;
+      seenIds.add(id);
+      return {
+        type: "indicator",
+        spec_version: "2.1",
+        id,
+        created: ts,
+        modified: ts,
+        name: `C2 Beacon: ${safeIp}:${port} (${node.framework})`,
+        indicator_types: ["command-and-control"],
+        pattern: ipPatternFor(safeIp, port),
+        pattern_type: "stix",
+        valid_from: toStixTimestamp(node.lastSeen, ts),
+      };
+    })
+    .filter((obj): obj is NonNullable<typeof obj> => obj !== null);
+
+  const dshieldObjects = (snapshot.telemetry?.dshieldTopIps ?? [])
+    .slice(0, 10)
+    .map((entry) => {
+      const safeIp = entry.ip.replace(/[^0-9a-fA-F:.]/g, "");
+      const id = `indicator--${deterministicStixUuid("matrix-dshield", safeIp)}`;
+      if (seenIds.has(id)) return null;
+      seenIds.add(id);
+      return {
+        type: "indicator",
+        spec_version: "2.1",
+        id,
+        created: ts,
+        modified: ts,
+        name: `SANS DShield Top Attacker #${entry.rank}: ${safeIp}`,
+        description: `${entry.reports} reports across ${entry.targets} targets observed by SANS DShield sensors.`,
+        indicator_types: ["malicious-activity"],
+        pattern: ipPatternFor(safeIp),
+        pattern_type: "stix",
+        valid_from: ts,
+      };
+    })
+    .filter((obj): obj is NonNullable<typeof obj> => obj !== null);
+
+  const vulnObjects = snapshot.kev
+    .slice(0, 15)
+    .map((vuln) => {
+      const id = `vulnerability--${deterministicStixUuid("matrix-vuln", vuln.cve)}`;
+      if (seenIds.has(id)) return null;
+      seenIds.add(id);
+      return {
+        type: "vulnerability",
+        spec_version: "2.1",
+        id,
+        created: ts,
+        modified: ts,
+        name: vuln.cve,
+        description: vuln.name,
+        external_references: [
+          {
+            source_name: "cve",
+            external_id: vuln.cve,
+            url: `https://nvd.nist.gov/vuln/detail/${vuln.cve}`,
+          },
+        ],
+      };
+    })
+    .filter((obj): obj is NonNullable<typeof obj> => obj !== null);
+
+  const identityFallback =
+    c2Objects.length === 0 && dshieldObjects.length === 0 && vulnObjects.length === 0
+      ? [
+          {
+            type: "identity",
+            spec_version: "2.1",
+            id: `identity--${deterministicStixUuid("titan-identity", "titan-cybercommand")}`,
+            created: ts,
+            modified: ts,
+            name: "Titan Cyber Command",
+            identity_class: "system",
+          },
+        ]
+      : [];
+
+  const referencedObjects = [...c2Objects, ...dshieldObjects, ...vulnObjects, ...identityFallback];
+  const objectRefs = referencedObjects.map((o) => o.id);
+
+  const reportObject = {
+    type: "report",
+    spec_version: "2.1",
+    id: `report--${deterministicStixUuid("matrix-report", ts)}`,
+    created: ts,
+    modified: ts,
+    name: "Titan Cyber Command Global Threat Matrix",
+    description: `Snapshot at ${ts}: ${snapshot.stats.incidents24h} 24h incidents, ${snapshot.stats.kevAdded30d} CISA KEV additions (30d), ${snapshot.botnetC2s?.length ?? 0} tracked C2 nodes, InfoCon ${snapshot.telemetry?.infocon ?? "green"}.`,
+    report_types: ["threat-report"],
+    published: ts,
+    object_refs: objectRefs,
+  };
+
+  return {
+    type: "bundle",
+    id: `bundle--${randomUuid()}`,
+    spec_version: "2.1",
+    objects: [reportObject, ...referencedObjects],
   };
 }

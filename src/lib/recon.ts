@@ -1,6 +1,41 @@
 import type { Snapshot } from "@/lib/types";
 
 const HOSTNAME_RE = /^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})$/;
+const RESERVED_INTERNAL_TLDS = new Set([
+  "local",
+  "localhost",
+  "internal",
+  "lan",
+  "arpa",
+  "corp",
+  "intranet",
+  "private",
+  "localdomain",
+  "home",
+  "test",
+  "invalid",
+  "onion",
+  "example",
+]);
+const IPV4_STRICT_RE = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
+/**
+ * Returns true only for syntactically valid globally routable IPv4 addresses.
+ * Rejects RFC 1918 private networks, loopback, link-local, CGNAT, unspecified, and multicast/reserved blocks.
+ */
+export function isPublicIpv4(input: string): boolean {
+  const trimmed = input.trim();
+  if (!IPV4_STRICT_RE.test(trimmed)) return false;
+  const [a, b] = trimmed.split(".").map(Number);
+  if (a === 0 || a === 10 || a === 127) return false;
+  if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT RFC 6598
+  if (a === 169 && b === 254) return false; // Link-local
+  if (a === 172 && b >= 16 && b <= 31) return false; // RFC 1918
+  if (a === 192 && b === 168) return false; // RFC 1918
+  if (a === 198 && (b === 18 || b === 19)) return false; // Benchmarking RFC 2544
+  if (a >= 224) return false; // Multicast & reserved
+  return true;
+}
 const GENERIC_LABELS = new Set(["www", "mail", "smtp", "imap", "pop", "app", "api", "cdn", "ns1", "ns2", "blog", "shop", "dev", "staging", "portal", "login", "auth", "com", "org", "net", "edu", "gov", "io", "co", "uk"]);
 const SECOND_LEVEL_SUFFIXES = new Set(["co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.jp", "ne.jp", "co.nz", "com.br", "com.sg"]);
 
@@ -22,6 +57,10 @@ export function normalizeReconDomain(input: string): string | null {
   // Do not match bare IPv4/IPv6 or invalid characters
   if (/^\d+(?:\.\d+){3}$/.test(raw)) return null;
   if (!HOSTNAME_RE.test(raw)) return null;
+
+  // Reject reserved/internal/loopback TLD suffixes to prevent internal DNS probing
+  const tld = raw.slice(raw.lastIndexOf(".") + 1);
+  if (RESERVED_INTERNAL_TLDS.has(tld)) return null;
 
   return raw;
 }
@@ -124,6 +163,38 @@ export function extractDmarcEnforced(dmarcTxtRecords: readonly string[]): boolea
 
 export function extractDmarcPresent(dmarcTxtRecords: readonly string[]): boolean {
   return dmarcTxtRecords.some((txt) => DMARC_VERSION_RE.test(txt));
+}
+
+export function extractCaaPresent(caaRecords: readonly string[]): boolean {
+  return caaRecords.some((rec) => /issue(?:wild)?|iodef/i.test(rec) || /^\\#\s+\d+\s+[0-9a-f]+/i.test(rec.trim()));
+}
+
+const NS_PROVIDERS: [RegExp, string][] = [
+  [/cloudflare\.com$/i, "Cloudflare DNS"],
+  [/awsdns-\d+\.(?:com|net|org|co\.uk)$/i, "AWS Route 53"],
+  [/azure-dns\.(?:com|net|org|info)$/i, "Azure DNS"],
+  [/googledomains\.com$|google\.com$/i, "Google Cloud DNS"],
+  [/akam\.net$|akamai\.net$/i, "Akamai Edge DNS"],
+  [/nsone\.net$/i, "IBM NS1"],
+  [/ultradns\.(?:com|net|org|co\.uk|biz|info)$/i, "Vercara UltraDNS"],
+  [/dnsmadeeasy\.com$/i, "DNS Made Easy"],
+  [/domaincontrol\.com$/i, "GoDaddy DNS"],
+  [/registrar-servers\.com$/i, "Namecheap DNS"],
+  [/digitalocean\.com$/i, "DigitalOcean DNS"],
+  [/vercel-dns\.com$/i, "Vercel DNS"],
+  [/dynect\.net$/i, "Oracle Dyn"],
+  [/apple\.com$/i, "Apple Authoritative DNS"],
+  [/msft\.net$/i, "Microsoft DNS"],
+];
+
+export function fingerprintDnsProvider(nsRecords: readonly string[]): string | null {
+  for (const raw of nsRecords) {
+    const ns = raw.trim().toLowerCase().replace(/\.$/, "");
+    for (const [pattern, provider] of NS_PROVIDERS) {
+      if (pattern.test(ns)) return provider;
+    }
+  }
+  return null;
 }
 
 export function scoreReconPosture(opts: {

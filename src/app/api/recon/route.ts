@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { deriveApexDomain, normalizeReconDomain } from "@/lib/recon";
+import { deriveApexDomain, extractCaaPresent, fingerprintDnsProvider, normalizeReconDomain } from "@/lib/recon";
+import { getCachedVirusTotalDomain } from "@/lib/recon-vt";
 
 export const maxDuration = 15;
 
@@ -10,10 +11,13 @@ interface DnsAnswer {
 
 interface DnsResponse {
   Status?: number;
+  AD?: boolean;
   Answer?: DnsAnswer[];
 }
 
-async function fetchDnsRecord(name: string, type: "A" | "TXT" | "MX"): Promise<DnsResponse | null> {
+type DnsRecordType = "A" | "AAAA" | "TXT" | "MX" | "NS" | "CAA";
+
+async function fetchDnsRecord(name: string, type: DnsRecordType): Promise<DnsResponse | null> {
   const enc = encodeURIComponent(name);
   const urls = [
     `https://dns.google/resolve?name=${enc}&type=${type}`,
@@ -52,16 +56,19 @@ export async function GET(request: Request) {
   const isSubdomain = apexDomain !== domain;
 
   try {
-    const [aRes, txtRes, dmarcRes, mxRes, apexTxtRes, apexDmarcRes] = await Promise.all([
+    const [aRes, aaaaRes, txtRes, dmarcRes, mxRes, nsRes, caaRes, apexTxtRes, apexDmarcRes] = await Promise.all([
       fetchDnsRecord(domain, "A"),
+      fetchDnsRecord(domain, "AAAA"),
       fetchDnsRecord(domain, "TXT"),
       fetchDnsRecord(`_dmarc.${domain}`, "TXT"),
       fetchDnsRecord(domain, "MX"),
+      fetchDnsRecord(apexDomain, "NS"),
+      fetchDnsRecord(apexDomain, "CAA"),
       isSubdomain ? fetchDnsRecord(apexDomain, "TXT") : Promise.resolve(null),
       isSubdomain ? fetchDnsRecord(`_dmarc.${apexDomain}`, "TXT") : Promise.resolve(null),
     ]);
 
-    const anyAnswer = Boolean(aRes || txtRes || dmarcRes || mxRes || apexTxtRes || apexDmarcRes);
+    const anyAnswer = Boolean(aRes || aaaaRes || txtRes || dmarcRes || mxRes || nsRes || caaRes || apexTxtRes || apexDmarcRes);
     if (!anyAnswer) {
       return NextResponse.json(
         { error: "Unable to reach passive DNS resolvers for this domain." },
@@ -71,7 +78,12 @@ export async function GET(request: Request) {
 
     const ips: string[] = [];
     for (const ans of aRes?.Answer ?? []) {
-      if (ans.type === 1 || ans.type === 28) ips.push(ans.data);
+      if (ans.type === 1) ips.push(ans.data);
+    }
+
+    const ipv6s: string[] = [];
+    for (const ans of aaaaRes?.Answer ?? []) {
+      if (ans.type === 28) ipv6s.push(ans.data);
     }
 
     const txtStrings: string[] = [];
@@ -93,9 +105,33 @@ export async function GET(request: Request) {
       }
     }
 
+    const nsList: string[] = [];
+    for (const ans of nsRes?.Answer ?? []) {
+      if (ans.type === 2) {
+        nsList.push(String(ans.data).replace(/\.$/, "").toLowerCase());
+      }
+    }
+
+    const caaList: string[] = [];
+    for (const ans of caaRes?.Answer ?? []) {
+      if (ans.type === 257) {
+        caaList.push(String(ans.data).replace(/^"|"$/g, ""));
+      }
+    }
+
+    const noSubdomainHostRecords =
+      isSubdomain &&
+      aRes?.Status === 0 &&
+      !(aRes.Answer?.length) &&
+      !(aaaaRes?.Answer?.length) &&
+      !(mxRes?.Answer?.length) &&
+      !(txtRes?.Answer?.length) &&
+      !(dmarcRes?.Answer?.length);
+
     const nxdomain =
-      aRes?.Status === 3 &&
+      (aRes?.Status === 3 || noSubdomainHostRecords) &&
       ips.length === 0 &&
+      ipv6s.length === 0 &&
       txtStrings.length === 0 &&
       mxList.length === 0 &&
       dmarcStrings.length === 0;
@@ -109,42 +145,13 @@ export async function GET(request: Request) {
       }
     }
 
-    let vtStats: { malicious: number; suspicious: number; harmless: number; undetected: number; reportUrl: string } | null = null;
-    const vtKey = process.env.VIRUSTOTAL_API_KEY;
-    if (vtKey && !nxdomain) {
-      try {
-        const vtRes = await fetch(`https://www.virustotal.com/api/v3/domains/${encodeURIComponent(domain)}`, {
-          headers: { "x-apikey": vtKey, Accept: "application/json" },
-          signal: AbortSignal.timeout(3000),
-        });
-        if (vtRes.ok) {
-          const vtData = (await vtRes.json()) as {
-            data?: {
-              attributes?: {
-                last_analysis_stats?: {
-                  malicious?: number;
-                  suspicious?: number;
-                  harmless?: number;
-                  undetected?: number;
-                };
-              };
-            };
-          };
-          const s = vtData.data?.attributes?.last_analysis_stats;
-          if (s) {
-            vtStats = {
-              malicious: s.malicious ?? 0,
-              suspicious: s.suspicious ?? 0,
-              harmless: s.harmless ?? 0,
-              undetected: s.undetected ?? 0,
-              reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}`,
-            };
-          }
-        }
-      } catch {
-        // Fall back to passive report URL
-      }
-    }
+    // Never attribute apex DNSSEC/CAA/NS records (or authenticated NXDOMAIN NSEC AD bits) to non-existent hosts.
+    const dnssecValidated = nxdomain ? false : Boolean(aRes?.AD || nsRes?.AD);
+    const caaEnforced = nxdomain ? false : extractCaaPresent(caaList);
+    const dnsProvider = nxdomain ? null : fingerprintDnsProvider(nsList);
+
+    // Key VT enrichment by apexDomain so arbitrary subdomain permutations cannot bypass the remote cache.
+    const vtStats = !nxdomain ? await getCachedVirusTotalDomain(apexDomain) : null;
 
     return NextResponse.json(
       {
@@ -152,13 +159,20 @@ export async function GET(request: Request) {
         apexDomain,
         nxdomain,
         ips: ips.slice(0, 6),
+        ipv6: ipv6s.slice(0, 4),
         mx: mxList.slice(0, 4),
+        ns: nxdomain ? [] : nsList.slice(0, 4),
+        dnsProvider,
+        dnssec: dnssecValidated,
+        caa: caaEnforced,
         txt: txtStrings,
         dmarc: dmarcStrings,
         partial: !aRes || !txtRes || !dmarcRes || !mxRes,
-        virustotal: vtStats ?? {
-          reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}`,
-        },
+        virustotal: vtStats
+          ? { ...vtStats, reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}` }
+          : {
+              reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(domain)}`,
+            },
       },
       {
         headers: {
