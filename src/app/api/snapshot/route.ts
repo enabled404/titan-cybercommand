@@ -10,6 +10,7 @@ export async function GET() {
       "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
       // Public, read-only data: browser-based agents on other origins may read it too.
       "Access-Control-Allow-Origin": "*",
+      "Cross-Origin-Resource-Policy": "cross-origin",
     },
   });
 }

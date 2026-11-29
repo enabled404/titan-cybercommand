@@ -1,11 +1,27 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
-const EVENTS = new Set(["fix_click", "check_run", "share", "cinema"]);
+import { readBoundedBody } from "@/lib/http/body";
 
-/** Minimal, anonymous product events (no cookies, no IPs stored). Logged for the operator. */
+const TrackSchema = z.object({
+  event: z.enum(["fix_click", "check_run", "share", "cinema"]),
+  target: z.string().max(40).optional(),
+  cve: z.string().max(24).optional(),
+});
+
+/** Minimal, anonymous product events (no cookies, no IPs stored). Bounded and strictly validated. */
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => ({}))) as { event?: string; target?: string; cve?: string };
-  if (!body.event || !EVENTS.has(body.event)) return NextResponse.json({ ok: false }, { status: 400 });
-  console.info(JSON.stringify({ ghm_event: body.event, target: body.target?.slice(0, 40), cve: body.cve?.slice(0, 24), at: new Date().toISOString() }));
-  return NextResponse.json({ ok: true });
+  const bytes = await readBoundedBody(request, 4_096).catch(() => null);
+  if (!bytes) return NextResponse.json({ ok: false }, { status: 413 });
+  let json: unknown;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 400 });
+  }
+  const parsed = TrackSchema.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ ok: false }, { status: 400 });
+  const { event, target, cve } = parsed.data;
+  console.info(JSON.stringify({ ghm_event: event, target, cve, at: new Date().toISOString() }));
+  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

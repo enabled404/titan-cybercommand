@@ -1,13 +1,21 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { ValyuProxyError, callAsUser, getAccessToken } from "@/lib/auth/server";
 import { countryName } from "@/lib/geo";
+import { readBoundedBody } from "@/lib/http/body";
 import { reserveSharedWork } from "@/lib/http/paid-budget";
 import { findIncident, findVuln } from "@/lib/lookup";
 import { ACCOUNTS } from "@/lib/mode";
 import { valyuServer } from "@/lib/valyu/server";
 
 export const maxDuration = 60;
+
+const ResearchSchema = z.object({
+  kind: z.enum(["incident", "cve", "stack"]),
+  id: z.string().max(200).optional(),
+  items: z.array(z.string().max(120)).max(40).optional(),
+});
 
 interface CreateResponse {
   deepresearch_id?: string;
@@ -25,7 +33,7 @@ async function startOnDeploymentKey(query: string, metadata: Record<string, stri
     console.error("[research] Upstream task rejected");
     return NextResponse.json({ error: "Research could not start just now. Try again in a minute." }, { status: 502 });
   }
-  return NextResponse.json({ taskId: task.deepresearch_id, status: task.status ?? "queued" });
+  return NextResponse.json({ taskId: task.deepresearch_id, status: task.status ?? "queued" }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Start a DeepResearch task: on the signed-in user's Valyu credits, or self-hosted on the deployment's key. */
@@ -33,7 +41,17 @@ export async function POST(request: Request) {
   const token = ACCOUNTS ? await getAccessToken() : null;
   if (ACCOUNTS && !token) return NextResponse.json({ error: "Sign in with Valyu to run research on your own credits.", needsAuth: true }, { status: 401 });
 
-  const { kind, id, items } = (await request.json().catch(() => ({}))) as { kind?: "incident" | "cve" | "stack"; id?: string; items?: unknown };
+  const bytes = await readBoundedBody(request, 16_384).catch(() => null);
+  if (!bytes) return NextResponse.json({ error: "Request body too large." }, { status: 413 });
+  let json: unknown;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+  const parsed = ResearchSchema.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: "Invalid research request." }, { status: 400 });
+  const { kind, id, items } = parsed.data;
   let query: string | null = null;
   if (kind === "stack") {
     // Names only, as picked or typed: printable, short and few, so the query cannot carry anything else.
@@ -78,7 +96,7 @@ Cover affected and fixed versions per product line, whether it is exploited in t
       metadata,
     });
     if (!task.deepresearch_id) return NextResponse.json({ error: "Could not start research. Please try again shortly." }, { status: 502 });
-    return NextResponse.json({ taskId: task.deepresearch_id, status: task.status ?? "queued" });
+    return NextResponse.json({ taskId: task.deepresearch_id, status: task.status ?? "queued" }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof ValyuProxyError && error.status === 402) {
       return NextResponse.json({ error: "Your Valyu account needs more credits for this.", needsCredits: true }, { status: 402 });

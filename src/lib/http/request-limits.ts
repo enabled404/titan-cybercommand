@@ -26,6 +26,9 @@ export function requestLimits(path: string, method: string, ip: string): Limit[]
   } else if (path === "/api/recon") {
     add("recon-burst", 20);
     add("recon-hour", 120, HOUR);
+  } else if (path === "/api/track") {
+    add("track-burst", 60);
+    add("track-hour", 600, HOUR);
   } else if (path === "/api/mcp") {
     add("mcp-burst", 30);
     add("mcp-hour", 300, HOUR);

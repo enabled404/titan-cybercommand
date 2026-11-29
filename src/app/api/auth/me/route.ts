@@ -4,9 +4,12 @@ import { getAccessToken, getUserInfo } from "@/lib/auth/server";
 
 export async function GET() {
   const token = await getAccessToken();
-  if (!token) return NextResponse.json({ user: null });
+  if (!token) return NextResponse.json({ user: null }, { headers: { "Cache-Control": "no-store" } });
   const info = await getUserInfo(token);
-  return NextResponse.json({
-    user: info ? { id: info.sub, email: info.email, name: info.name, picture: info.picture } : null,
-  });
+  return NextResponse.json(
+    {
+      user: info ? { id: info.sub, email: info.email, name: info.name, picture: info.picture } : null,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
 }

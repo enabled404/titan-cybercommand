@@ -28,10 +28,14 @@ const csp = [
 
 const securityHeaders = [
   { key: "Content-Security-Policy-Report-Only", value: csp },
-  // Framing is enforced now: signed-in visitors spend their own Valyu credits, so no clickjacking.
-  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  // Enforce high-leverage non-breaking directives now: prevents clickjacking, plugin execution,
+  // <base> hijacking, and cross-origin form exfiltration while keeping static ISR shells fast.
+  { key: "Content-Security-Policy", value: "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   // Clipboard and Web Share stay available: the copy and share buttons use them.
@@ -86,7 +90,19 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "www.google.com", pathname: "/s2/favicons" }],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const publicEmbedHeaders = [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Public cross-origin data & social preview cards explicitly opt into cross-origin CORP.
+      { source: "/api/snapshot", headers: publicEmbedHeaders },
+      { source: "/opengraph-image", headers: publicEmbedHeaders },
+      { source: "/twitter-image", headers: publicEmbedHeaders },
+      { source: "/check/og", headers: publicEmbedHeaders },
+      { source: "/brief/opengraph-image", headers: publicEmbedHeaders },
+      { source: "/country/:code/opengraph-image", headers: publicEmbedHeaders },
+      { source: "/cve/:id/opengraph-image", headers: publicEmbedHeaders },
+      { source: "/incident/:id/opengraph-image", headers: publicEmbedHeaders },
+    ];
   },
 };
 

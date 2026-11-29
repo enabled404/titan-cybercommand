@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { answerAsUser, answerShared } from "@/lib/ai/answer";
 import { takeFreeBrief } from "@/lib/ai/quota";
 import { ValyuProxyError, getAccessToken } from "@/lib/auth/server";
+import { readBoundedBody } from "@/lib/http/body";
 import { clientIp, limitResponse, takeLimits } from "@/lib/http/rate-limit";
 import { findIncident, findVuln } from "@/lib/lookup";
 import { countryName } from "@/lib/geo";
@@ -10,9 +12,23 @@ import { ACCOUNTS } from "@/lib/mode";
 
 export const maxDuration = 120;
 
+const BriefSchema = z.object({
+  kind: z.enum(["incident", "cve", "question"]),
+  id: z.string().min(1).max(600),
+});
+
 export async function POST(request: Request) {
-  const { kind, id } = (await request.json().catch(() => ({}))) as { kind?: "incident" | "cve" | "question"; id?: string };
-  if (!id || (kind !== "incident" && kind !== "cve" && kind !== "question")) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  const bytes = await readBoundedBody(request, 8_192).catch(() => null);
+  if (!bytes) return NextResponse.json({ error: "Request body too large" }, { status: 413 });
+  let json: unknown;
+  try {
+    json = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return NextResponse.json({ error: "bad request" }, { status: 400 });
+  }
+  const parsed = BriefSchema.safeParse(json);
+  if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400 });
+  const { kind, id } = parsed.data;
 
   let question: string;
   let startDate: string | undefined;
@@ -36,7 +52,7 @@ export async function POST(request: Request) {
     const token = ACCOUNTS ? await getAccessToken() : null;
     if (token) {
       const result = await answerAsUser(token, question, startDate);
-      return NextResponse.json({ ...result, mode: "user" });
+      return NextResponse.json({ ...result, mode: "user" }, { headers: { "Cache-Control": "no-store" } });
     }
     // The cookie is a courtesy limit (clearing it resets it); these caps bound what scripts can spend.
     const limited = limitResponse(await takeLimits([{ key: `free-brief:${clientIp(request)}`, limit: 12, windowMs: 3_600_000 }]));
