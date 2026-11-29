@@ -18,6 +18,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import { angularDistance, applyStyle, flyToIncident, globeCircle, tryStyle, useMapInstance } from "@/components/map/map-instance";
 import { soundEngine } from "@/lib/audio/sound-engine";
 import { STATUS_COLOR } from "@/lib/format";
+import { buildSolarTerminatorGeoJson } from "@/lib/solar";
 import type { BotnetC2Node, Incident, Outage } from "@/lib/types";
 import { useSituation } from "@/stores/situation";
 import submarineCables from "@/data/geo/submarine-cables.json";
@@ -165,22 +166,24 @@ function outageFeatures(outages: Outage[]): FeatureCollection<Point> {
 function botnetFeatures(nodes: BotnetC2Node[]): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
-    features: nodes.map((node) => ({
-      type: "Feature",
-      id: node.id,
-      geometry: { type: "Point", coordinates: [node.lon, node.lat] },
-      properties: {
+    features: nodes
+      .filter((node) => node.country !== "XX" && (node.lat !== 0 || node.lon !== 0))
+      .map((node) => ({
+        type: "Feature",
         id: node.id,
-        ip: node.ip,
-        port: node.port,
-        framework: node.framework,
-        label: `C2: ${node.framework.split(" ")[0]} (${node.ip})`,
-        asn: node.asn ?? "",
-        country: node.country,
-        city: node.city ?? "",
-        status: node.status,
-      },
-    })),
+        geometry: { type: "Point", coordinates: [node.lon, node.lat] },
+        properties: {
+          id: node.id,
+          ip: node.ip,
+          port: node.port,
+          framework: node.framework,
+          label: `C2: ${node.framework.split(" ")[0]} (${node.ip})`,
+          asn: node.asn ?? "",
+          country: node.country,
+          city: node.city ?? "",
+          status: node.status,
+        },
+      })),
   };
 }
 
@@ -589,6 +592,50 @@ function addLayers(map: MapLibre) {
     beforeBorders,
   );
 
+  // Live astronomical solar day/night hemisphere & twilight terminator
+  map.addSource("solar-night", { type: "geojson", data: EMPTY });
+  map.addSource("solar-terminator", { type: "geojson", data: EMPTY });
+  map.addLayer(
+    {
+      id: "solar-night-fill",
+      type: "fill",
+      source: "solar-night",
+      paint: {
+        "fill-color": "#02050d",
+        "fill-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.34, 5, 0.22, 8, 0],
+      },
+    },
+    beforeBorders,
+  );
+  map.addLayer(
+    {
+      id: "solar-terminator-glow",
+      type: "line",
+      source: "solar-terminator",
+      paint: {
+        "line-color": "#38bdf8",
+        "line-width": 5,
+        "line-blur": 4,
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.24, 6, 0.12, 8, 0],
+      },
+    },
+    beforeBorders,
+  );
+  map.addLayer(
+    {
+      id: "solar-terminator-line",
+      type: "line",
+      source: "solar-terminator",
+      paint: {
+        "line-color": "#fbbf24",
+        "line-width": 1.1,
+        "line-dasharray": [4, 4],
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.48, 6, 0.25, 8, 0],
+      },
+    },
+    beforeBorders,
+  );
+
   // Tactical cyber graticule (lat/lon coordinate grid)
   map.addSource("graticule", { type: "geojson", data: graticuleFeatures() });
   map.addLayer(
@@ -708,6 +755,20 @@ function addLayers(map: MapLibre) {
       "circle-color": "#fae8ff",
       "circle-stroke-color": "#c026d3",
       "circle-stroke-width": 1.2,
+      "circle-pitch-alignment": "map",
+    },
+  });
+  map.addLayer({
+    id: "botnet-c2-selected",
+    type: "circle",
+    source: "botnet-c2",
+    filter: ["==", ["get", "id"], ""],
+    paint: {
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 1, 10, 6, 20],
+      "circle-color": "rgba(217, 70, 239, 0.14)",
+      "circle-stroke-color": "#ffffff",
+      "circle-stroke-width": 1.8,
+      "circle-stroke-opacity": 0.95,
       "circle-pitch-alignment": "map",
     },
   });
@@ -835,6 +896,7 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
   const setReady = useMapInstance((s) => s.setReady);
   const ready = useMapInstance((s) => s.ready);
   const selectedId = useSituation((s) => s.selectedId);
+  const selectedC2Id = useSituation((s) => s.selectedC2Id);
   const select = useSituation((s) => s.select);
   const selectC2 = useSituation((s) => s.selectC2);
   const cinema = useSituation((s) => s.cinema);
@@ -842,6 +904,7 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
   const hoverRef = useRef(onHover);
   const clusterRef = useRef(onCluster);
   const incidentsRef = useRef(incidents);
+  const botnetC2sRef = useRef(botnetC2s);
   const layersRef = useRef(layers);
   const arcAnimFrameRef = useRef<number | null>(null);
   const byId = useMemo(() => new Map(incidents.map((incident) => [incident.id, incident])), [incidents]);
@@ -851,6 +914,7 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
     hoverRef.current = onHover;
     clusterRef.current = onCluster;
     incidentsRef.current = incidents;
+    botnetC2sRef.current = botnetC2s;
     layersRef.current = layers;
     byIdRef.current = byId;
   });
@@ -974,7 +1038,11 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
     });
     map.on("mousemove", (event) => {
       const id = layersRef.current.incidents ? (pinsNear(map, incidentsRef.current, event.point, reach)[0]?.id ?? null) : null;
-      map.getCanvas().style.cursor = id ? "pointer" : "";
+      const c2Hover =
+        !id && layersRef.current.botnets && map.getLayer("botnet-c2-core")
+          ? map.queryRenderedFeatures(event.point, { layers: ["botnet-c2-core", "botnet-c2-pulse"] }).length > 0
+          : false;
+      map.getCanvas().style.cursor = id || c2Hover ? "pointer" : "";
       setHovered(id);
       const incident = id ? byIdRef.current.get(id) : undefined;
       hoverRef.current?.(incident ?? null, incident ? { x: event.point.x, y: event.point.y } : null);
@@ -1055,7 +1123,10 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
       wasCinemaRef.current = false;
       return; // Handled smoothly by the cinema exit subscriber below
     }
-    const hero = !state.selectedId && !state.selectedCve && !userZoomedRef.current;
+    const hero = !state.selectedId && !state.selectedCve && !state.selectedC2Id && !state.selectedSatellite && !userZoomedRef.current;
+    // Do not cancel an in-flight dossier/C2 flyTo camera animation when panel padding settles;
+    // flyToIncident already receives the updated padding via paddingRef.current.
+    if (!hero && map.isMoving()) return;
     map.easeTo({
       padding: { left: padding.left, right: padding.right, bottom: padding.bottom, top: padding.top },
       ...(hero ? { zoom: fittedZoom(map), pitch: 0 } : {}),
@@ -1100,7 +1171,9 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
     };
     const onResize = () => {
       const state = useSituation.getState();
-      if (!userZoomedRef.current && !state.selectedId && !state.cinema) map.jumpTo({ zoom: fittedZoom(map) });
+      if (!userZoomedRef.current && !state.selectedId && !state.selectedC2Id && !state.selectedSatellite && !state.cinema) {
+        map.jumpTo({ zoom: fittedZoom(map) });
+      }
     };
     map.on("zoomstart", onZoomStart);
     window.addEventListener("resize", onResize);
@@ -1153,6 +1226,44 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
     (map.getSource("botnet-c2") as GeoJSONSource | undefined)?.setData(botnetFeatures(botnetC2s));
   }, [botnetC2s, ready]);
 
+  // Highlight selected C2 node on the 3D globe and smoothly return to hero view when closed.
+  const lastSelectedC2Ref = useRef<string | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const previousC2 = lastSelectedC2Ref.current;
+    lastSelectedC2Ref.current = selectedC2Id;
+    const cancelFilter = applyStyle(map, () => map.setFilter("botnet-c2-selected", ["==", ["get", "id"], selectedC2Id ?? ""]));
+    if (selectedC2Id && !cinema) {
+      const target = botnetC2sRef.current.find((n) => n.id === selectedC2Id);
+      if (target && target.country !== "XX" && (target.lat !== 0 || target.lon !== 0)) {
+        flyToIncident(map, target.lon, target.lat, { zoom: Math.max(map.getZoom(), 4.6), pitch: 36, padding: paddingRef.current });
+      }
+    } else if (!selectedC2Id && previousC2 && !cinema) {
+      const state = useSituation.getState();
+      if (!state.selectedId && !state.selectedCve && !state.selectedSatellite) {
+        userZoomedRef.current = false;
+        map.flyTo({ zoom: fittedZoom(map), pitch: 0, bearing: 0, duration: 1500, curve: 1.3, essential: true });
+      }
+    }
+    return cancelFilter;
+  }, [selectedC2Id, ready, cinema, fittedZoom]);
+
+  // Real-time astronomical solar day/night terminator updates every 60 seconds.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const syncTerminator = () => {
+      const { nightPolygon, terminatorLine } = buildSolarTerminatorGeoJson(Date.now());
+      (map.getSource("solar-night") as GeoJSONSource | undefined)?.setData(nightPolygon);
+      (map.getSource("solar-terminator") as GeoJSONSource | undefined)?.setData(terminatorLine);
+    };
+    syncTerminator();
+    if (new URLSearchParams(window.location.search).has("still")) return;
+    const id = window.setInterval(syncTerminator, 60_000);
+    return () => window.clearInterval(id);
+  }, [ready]);
+
   // Country heat: share of incidents, capped so one country does not wash out the rest.
   useEffect(() => {
     const map = mapRef.current;
@@ -1187,7 +1298,8 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
       set(["country-outage", "outage-ring"], layers.outages);
       set(["arcs"], layers.arcs);
       set(["submarine-cables-glow", "submarine-cables-line"], layers.cables);
-      set(["botnet-c2-halo", "botnet-c2-pulse", "botnet-c2-core", "botnet-c2-labels"], layers.botnets);
+      set(["botnet-c2-halo", "botnet-c2-pulse", "botnet-c2-core", "botnet-c2-selected", "botnet-c2-labels"], layers.botnets);
+      set(["solar-night-fill", "solar-terminator-glow", "solar-terminator-line"], layers.terminator);
       set(["graticule-lines", "graticule-equator"], layers.grid);
     });
   }, [layers, ready]);
@@ -1207,7 +1319,7 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
     const selected = selectedId ? byIdRef.current.get(selectedId) : undefined;
     if (selectedId) map.setFeatureState({ source: "incidents", id: selectedId }, { selected: true });
     (map.getSource("arcs") as GeoJSONSource | undefined)?.setData(arcFeatures(selected, incidentsRef.current));
-    if (selected && !cinema) flyToIncident(map, selected.lon, selected.lat, { zoom: Math.max(map.getZoom(), 3.4), pitch: 25 });
+    if (selected && !cinema) flyToIncident(map, selected.lon, selected.lat, { zoom: Math.max(map.getZoom(), 3.4), pitch: 25, padding: paddingRef.current });
     if (!selected && previous && !cinema) {
       userZoomedRef.current = false;
       map.flyTo({ zoom: fittedZoom(map), pitch: 0, bearing: 0, duration: 1800, curve: 1.3, essential: true });
@@ -1298,9 +1410,9 @@ export function Globe({ incidents, outages, botnetC2s = [], countryCounts, paddi
           ] as unknown as number);
         });
       }
-      const selected = useSituation.getState().selectedId;
-      const cinemaOn = useSituation.getState().cinema;
-      if (!interactingRef.current && !selected && !cinemaOn && map.getZoom() < 3 && !map.isMoving()) {
+      const sit = useSituation.getState();
+      const locked = Boolean(sit.selectedId || sit.selectedC2Id || sit.selectedSatellite);
+      if (!interactingRef.current && !locked && !sit.cinema && map.getZoom() < 3 && !map.isMoving()) {
         const center = map.getCenter();
         center.lng -= (dt / 1000) * 2.2;
         map.setCenter(center);

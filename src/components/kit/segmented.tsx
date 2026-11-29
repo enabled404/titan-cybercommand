@@ -22,6 +22,7 @@ export function Segmented<T extends string>({
   label,
   kind = "radio",
   mono = false,
+  scrollable = false,
   className,
 }: {
   value: T;
@@ -30,6 +31,8 @@ export function Segmented<T extends string>({
   label: string;
   kind?: "radio" | "tab";
   mono?: boolean;
+  /** Keep all options on one horizontally scrollable row on narrow screens instead of clipping. */
+  scrollable?: boolean;
   className?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
@@ -51,17 +54,45 @@ export function Segmented<T extends string>({
       placed.current = true;
     };
     place();
+    if (scrollable && placed.current) {
+      const active = root.querySelector<HTMLElement>('[data-active="true"]');
+      if (active && root.scrollWidth > root.clientWidth) {
+        active.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
+    }
     const observer = new ResizeObserver(place);
     observer.observe(root);
     return () => observer.disconnect();
-  }, [value, options.length]);
+  }, [value, options.length, scrollable]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!options.length) return;
+    const idx = options.findIndex((o) => o.value === value);
+    let nextIdx = -1;
+    if (event.key === "ArrowRight") nextIdx = (idx + 1) % options.length;
+    else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + options.length) % options.length;
+    else if (event.key === "Home") nextIdx = 0;
+    else if (event.key === "End") nextIdx = options.length - 1;
+    if (nextIdx >= 0) {
+      event.preventDefault();
+      const next = options[nextIdx];
+      onChange(next.value);
+      const buttons = track.current?.querySelectorAll<HTMLButtonElement>("button");
+      buttons?.[nextIdx]?.focus();
+    }
+  };
 
   return (
     <div
       ref={track}
       role={kind === "tab" ? "tablist" : "radiogroup"}
       aria-label={label}
-      className={cn("relative flex rounded-full bg-space p-[3px]", className)}
+      onKeyDown={handleKeyDown}
+      className={cn(
+        "relative flex rounded-full bg-space p-[3px]",
+        scrollable && "tablist-scroll-fade max-w-full overflow-x-auto scrollbar-none [scroll-snap-type:inline_proximity]",
+        className,
+      )}
     >
       <span
         ref={indicator}
@@ -75,12 +106,14 @@ export function Segmented<T extends string>({
             key={option.value}
             type="button"
             role={kind}
+            tabIndex={active ? 0 : -1}
             data-active={active}
             aria-selected={kind === "tab" ? active : undefined}
             aria-checked={kind === "radio" ? active : undefined}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative flex flex-1 items-baseline justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-[5px] transition-colors duration-200",
+              "relative flex items-baseline justify-center gap-1.5 whitespace-nowrap rounded-full px-3 py-[5px] transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-cyan-400",
+              scrollable ? "shrink-0 [scroll-snap-align:start]" : "flex-1",
               mono ? "font-mono text-[11px] tabular" : "text-[12.5px]",
               active ? "text-ink" : "text-ink-3 hover:text-ink-2",
             )}

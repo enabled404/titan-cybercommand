@@ -47,7 +47,7 @@ interface SituationState {
   tab: RailTab;
   cinema: boolean;
   tacticalCrt: boolean;
-  layers: { incidents: boolean; countries: boolean; outages: boolean; arcs: boolean; cables: boolean; ballistics: boolean; botnets: boolean; grid: boolean; satellites: boolean };
+  layers: { incidents: boolean; countries: boolean; outages: boolean; arcs: boolean; cables: boolean; ballistics: boolean; botnets: boolean; grid: boolean; satellites: boolean; terminator: boolean };
   selectedSatellite: string | null;
   railOpen: boolean;
   wargameSim: WargameSimState | null;
@@ -97,7 +97,7 @@ export const useSituation = create<SituationState>((set, get) => ({
   tab: "exploited",
   cinema: false,
   tacticalCrt: false,
-  layers: { incidents: true, countries: true, outages: true, arcs: true, cables: true, ballistics: true, botnets: true, grid: true, satellites: true },
+  layers: { incidents: true, countries: true, outages: true, arcs: true, cables: true, ballistics: true, botnets: true, grid: true, satellites: true, terminator: true },
   railOpen: true,
   wargameSim: null,
   reconTarget: null,
@@ -116,7 +116,7 @@ export const useSituation = create<SituationState>((set, get) => ({
     set({ selectedCve: cve, selectedId: null, selectedActor: null, selectedC2Id: null, selectedSatellite: null });
   },
   selectActor: (actor) => set({ selectedActor: actor }),
-  selectC2: (c2Id) => set({ selectedC2Id: c2Id, selectedId: null, selectedCve: null, selectedSatellite: null }),
+  selectC2: (c2Id) => set({ selectedC2Id: c2Id, selectedId: null, selectedCve: null, selectedActor: null, selectedSatellite: null }),
   setActorFilter: (actor) => set({ actorFilter: actor }),
   hover: (id) => set({ hoveredId: id }),
   setWindow: (window) => set({ window }),

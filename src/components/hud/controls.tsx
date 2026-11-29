@@ -32,6 +32,7 @@ const LAYERS = [
   { id: "ballistics", label: "Kinetic ballistic laser tracers" },
   { id: "botnets", label: "Botnet C2 command servers" },
   { id: "satellites", label: "Orbital spy satellites & constellations" },
+  { id: "terminator", label: "Solar day/night terminator" },
   { id: "grid", label: "Tactical cyber graticule" },
 ] as const;
 

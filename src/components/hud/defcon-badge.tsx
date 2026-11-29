@@ -3,72 +3,17 @@
 import { Radioactive, Siren } from "@phosphor-icons/react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { soundEngine } from "@/lib/audio/sound-engine";
-import type { Snapshot } from "@/lib/types";
+import { type PostureStats, computeCyberPosture } from "@/lib/readiness";
 import { cn } from "@/lib/utils";
 
-export type PostureStats = Pick<Snapshot["stats"], "incidents24h" | "kevAdded30d" | "criticalCves72h" | "outagesActive">;
+export type { PostureStats };
 
-function computeCyberPosture(stats?: PostureStats) {
-  if (!stats) {
-    return {
-      pillLabel: "POSTURE",
-      tag: "MONITOR",
-      title: "CYBER TELEMETRY MONITOR",
-      statusBadge: "FEED ACTIVE",
-      tone: "text-cyan-400",
-      dotBg: "bg-cyan-400",
-      badgeBg: "bg-cyan-500/20 text-cyan-300",
-      hoverClass: "hover:bg-cyan-500/15 hover:text-cyan-200",
-      summary: "Open the Situation Map for live readiness calculations from active incidents, CISA KEV additions, and network outages.",
-    };
-  }
-
-  const score =
-    stats.outagesActive * 2 +
-    (stats.kevAdded30d >= 8 ? 2 : stats.kevAdded30d >= 3 ? 1 : 0) +
-    (stats.criticalCves72h >= 4 ? 2 : stats.criticalCves72h >= 1 ? 1 : 0) +
-    (stats.incidents24h >= 6 ? 1 : 0);
-
-  if (score >= 5) {
-    return {
-      pillLabel: "DEFCON 2",
-      tag: "ESCALATED",
-      title: "CYBER DEFCON 2",
-      statusBadge: "ACTIVE SEVERE",
-      tone: "text-confirmed",
-      dotBg: "bg-confirmed",
-      badgeBg: "bg-confirmed/20 text-confirmed",
-      hoverClass: "hover:bg-confirmed/15 hover:text-red-300",
-      summary: "Elevated global cyber incident velocity, active network disruptions, and weaponized KEV disclosures in the current snapshot.",
-    };
-  }
-
-  if (score >= 3) {
-    return {
-      pillLabel: "DEFCON 3",
-      tag: "ELEVATED",
-      title: "CYBER DEFCON 3",
-      statusBadge: "HEIGHTENED",
-      tone: "text-reported",
-      dotBg: "bg-reported",
-      badgeBg: "bg-amber-500/20 text-amber-300",
-      hoverClass: "hover:bg-amber-500/15 hover:text-amber-200",
-      summary: "Moderate incident velocity and exploited vulnerability disclosures tracked in the active telemetry snapshot.",
-    };
-  }
-
-  return {
-    pillLabel: "DEFCON 4",
-    tag: "GUARDED",
-    title: "CYBER DEFCON 4",
-    statusBadge: "NOMINAL",
-    tone: "text-cyan-400",
-    dotBg: "bg-cyan-400",
-    badgeBg: "bg-cyan-500/20 text-cyan-300",
-    hoverClass: "hover:bg-cyan-500/15 hover:text-cyan-200",
-    summary: "Baseline threat feed polling active across sourced disclosures, CISA KEV advisories, and subsea telemetry.",
-  };
-}
+const INFOCON_TONE: Record<string, string> = {
+  green: "text-emerald-400",
+  yellow: "text-amber-400",
+  orange: "text-orange-400",
+  red: "text-confirmed",
+};
 
 export function DefconBadge({ stats, onOpenThreatMatrix }: { stats?: PostureStats; onOpenThreatMatrix?: () => void }) {
   const posture = computeCyberPosture(stats);
@@ -78,17 +23,17 @@ export function DefconBadge({ stats, onOpenThreatMatrix }: { stats?: PostureStat
       <PopoverTrigger
         onClick={() => soundEngine.playClick()}
         className={cn(
-          "press glass-pill hidden h-7 items-center gap-1.5 rounded-full px-2 text-[10.5px] font-mono tracking-wider transition-colors sm:flex",
+          "press glass-pill hidden h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[10.5px] font-mono tracking-wider transition-colors sm:flex",
           posture.hoverClass,
         )}
         title="Global Cyber Readiness Posture"
       >
-        <span className="relative flex size-2">
+        <span className="relative flex size-2 shrink-0">
           <span className={cn("absolute inline-flex h-full w-full rounded-full opacity-75 motion-safe:animate-ping", posture.dotBg)} />
           <span className={cn("relative inline-flex size-2 rounded-full", posture.dotBg)} />
         </span>
-        <span className={cn("font-bold", posture.tone)}>{posture.pillLabel}</span>
-        <span className="hidden 2xl:inline text-ink-4">| {posture.tag}</span>
+        <span className={cn("whitespace-nowrap font-bold", posture.tone)}>{posture.pillLabel}</span>
+        <span className="hidden 2xl:inline whitespace-nowrap text-ink-4">| {posture.tag}</span>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
@@ -107,21 +52,29 @@ export function DefconBadge({ stats, onOpenThreatMatrix }: { stats?: PostureStat
 
         {stats ? (
           <div className="mt-3 space-y-1.5 border-t border-white/[0.06] pt-2.5 text-[11px]">
+            {posture.infocon && (
+              <div className="flex items-center justify-between text-ink-3">
+                <span>SANS ISC InfoCon:</span>
+                <span className={cn("font-bold uppercase", INFOCON_TONE[posture.infocon] ?? "text-cyan-400")}>
+                  {posture.infocon}
+                </span>
+              </div>
+            )}
             <div className="flex items-center justify-between text-ink-3">
               <span>Incidents (24h window):</span>
-              <span className="font-bold text-ink">{stats.incidents24h}</span>
+              <span className="font-bold text-ink tabular">{stats.incidents24h}</span>
             </div>
             <div className="flex items-center justify-between text-ink-3">
               <span>CISA KEV Added (30d):</span>
-              <span className="font-bold text-confirmed">{stats.kevAdded30d}</span>
+              <span className="font-bold text-confirmed tabular">{stats.kevAdded30d}</span>
             </div>
             <div className="flex items-center justify-between text-ink-3">
               <span>Critical CVEs (72h):</span>
-              <span className="font-bold text-cyan-400">{stats.criticalCves72h}</span>
+              <span className="font-bold text-cyan-400 tabular">{stats.criticalCves72h}</span>
             </div>
             <div className="flex items-center justify-between text-ink-3">
               <span>Active Outages Tracked:</span>
-              <span className="font-bold text-ink">{stats.outagesActive}</span>
+              <span className="font-bold text-ink tabular">{stats.outagesActive}</span>
             </div>
           </div>
         ) : (
@@ -147,12 +100,12 @@ export function DefconBadge({ stats, onOpenThreatMatrix }: { stats?: PostureStat
             className="press mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/30 bg-red-950/30 py-1.5 font-mono text-[11px] font-bold text-red-300 hover:bg-red-950/60 transition-colors"
           >
             <Radioactive size={13} weight="bold" />
-            <span>OPEN THREAT MATRIX (M)</span>
+            <span>OPEN THREAT MATRIX (X)</span>
           </button>
         )}
 
         <div className="mt-2.5 rounded-lg bg-surface-2 p-2 text-[10.5px] text-ink-4 leading-normal font-sans">
-          *Readiness tier is computed deterministically from current snapshot 24h incidents, 30d CISA KEV additions, 72h critical CVEs, and active outage feeds.
+          *Readiness tier is computed deterministically from current snapshot 24h incidents, 30d CISA KEV additions, 72h critical CVEs, SANS ISC InfoCon, and active outage feeds.
         </div>
       </PopoverContent>
     </Popover>

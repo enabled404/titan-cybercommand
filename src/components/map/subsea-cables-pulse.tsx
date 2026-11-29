@@ -458,13 +458,13 @@ export function SubseaCablesPulse({
       {/* Subsea Cable Telemetry Indicator */}
       {ready && layers.cables && showHud && (
         <div
-          style={{ left: hudLeft + 475, bottom: hudBottom }}
-          className="pointer-events-none absolute z-20 hidden items-center gap-2 rounded-full border border-cyan-500/30 bg-surface-2/80 px-3 py-1 font-mono text-[10px] tracking-wider text-ink-3 backdrop-blur 2xl:flex"
+          style={{ left: hudLeft + 358, bottom: hudBottom }}
+          className="pointer-events-none absolute z-20 hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-cyan-500/30 bg-surface-2/85 px-2.5 py-1 font-mono text-[10px] tracking-wider text-ink-3 backdrop-blur lg:flex"
         >
-          <span className="size-1.5 rounded-full bg-cyan-400 motion-safe:animate-pulse" />
-          <span>SUBSEA FIBER:</span>
-          <span className="font-bold text-cyan-200">
-            {cables.length} TRANSOCEANIC ROUTES ACTIVE
+          <span className="size-1.5 shrink-0 rounded-full bg-cyan-400 motion-safe:animate-pulse" />
+          <span>SUBSEA:</span>
+          <span className="font-bold text-cyan-200 tabular">
+            {cables.length} CABLES
           </span>
         </div>
       )}

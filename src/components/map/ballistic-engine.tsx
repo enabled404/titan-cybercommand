@@ -1370,11 +1370,11 @@ export function BallisticEngine({
       {ready && layers.ballistics && showHud && (
         <div
           style={{ left: hudLeft, bottom: hudBottom }}
-          className="pointer-events-none absolute z-20 hidden items-center gap-2 rounded-full border border-white/[0.08] bg-surface-2/80 px-3 py-1 font-mono text-[10px] tracking-wider text-ink-3 backdrop-blur md:flex"
+          className="pointer-events-none absolute z-20 hidden items-center gap-1.5 whitespace-nowrap rounded-full border border-white/[0.08] bg-surface-2/85 px-2.5 py-1 font-mono text-[10px] tracking-wider text-ink-3 backdrop-blur md:flex"
         >
-          <span className="size-1.5 rounded-full bg-confirmed motion-safe:animate-pulse" />
-          <span>BALLISTIC KINETIC SWARM:</span>
-          <span className="font-bold text-ink">{activeCount} ACTIVE TRACERS</span>
+          <span className="size-1.5 shrink-0 rounded-full bg-confirmed motion-safe:animate-pulse" />
+          <span>BALLISTICS:</span>
+          <span className="font-bold text-ink tabular">{activeCount} TRACERS</span>
         </div>
       )}
     </>

@@ -11,7 +11,6 @@ import { AnswerCard } from "@/components/hud/ai-brief";
 import { Omnibox, type OmniboxHandle } from "@/components/hud/omnibox";
 import { PatchStrip } from "@/components/hud/patch-strip";
 import { StackPicker } from "@/components/hud/stack-picker";
-import { useMapInstance } from "@/components/map/map-instance";
 import { OrgLogo } from "@/components/kit/org-logo";
 import { Segmented } from "@/components/kit/segmented";
 import { StatusMark } from "@/components/kit/status-mark";
@@ -109,7 +108,15 @@ const StoryPanel = forwardRef<OmniboxHandle, StoryProps>(function Story(props, r
         )}
 
         <div className="mt-3">
-          <Omnibox ref={ref} incidents={allIncidents} vulns={vulns} onAsk={setQuestion} onFocusChange={onSearchFocus} size="md" />
+          <Omnibox
+            ref={ref}
+            incidents={allIncidents}
+            vulns={vulns}
+            botnetC2s={snapshot?.botnetC2s}
+            onAsk={setQuestion}
+            onFocusChange={onSearchFocus}
+            size="md"
+          />
         </div>
         <Actions vendors={stackSuggestions} />
 
@@ -127,8 +134,9 @@ const StoryPanel = forwardRef<OmniboxHandle, StoryProps>(function Story(props, r
       <div className="sticky top-0 z-10 mt-4 shrink-0 bg-surface px-3 py-2 md:static">
         <Segmented<RailTab>
           kind="tab"
+          scrollable
           label="Live lists"
-          className="[&>button]:gap-1 [&>button]:px-1.5"
+          className="[&>button]:gap-1 [&>button]:px-2"
           value={tab}
           onChange={setTab}
           options={[
@@ -139,7 +147,7 @@ const StoryPanel = forwardRef<OmniboxHandle, StoryProps>(function Story(props, r
               label: "Wire",
               count: (snapshot?.stats?.breakingWireCount ?? 0) + (snapshot?.stats?.cisaAdvisoriesActive ?? 0),
             },
-            { value: "c2", label: "C2", count: snapshot?.botnetC2s?.length ?? 50 },
+            { value: "c2", label: "C2", count: snapshot?.botnetC2s?.length ?? 0 },
             { value: "malware", label: "Malware", count: malware.length },
             { value: "outages", label: "Outages", count: outages.length },
           ]}
@@ -598,7 +606,7 @@ function WireRows({ snapshot, now }: { snapshot?: Snapshot; now: number }) {
   return (
     <div>
       <ListNote>
-        Live dispatches from primary threat intelligence wires and federal emergency cyber directives: The Record, The Hacker News, Dark Reading, CyberScoop, and CISA.
+        Live dispatches from 8 primary threat intelligence wires and federal emergency cyber directives: BleepingComputer, The Record, The Hacker News, Dark Reading, SecurityWeek, Krebs, CyberScoop, SANS ISC, and CISA.
       </ListNote>
 
       {/* Dark Web Radar Quick Banner */}
@@ -720,20 +728,11 @@ function WireRows({ snapshot, now }: { snapshot?: Snapshot; now: number }) {
 }
 
 function C2Rows({ botnets, now }: { botnets: BotnetC2Node[]; now: number }) {
-  const map = useMapInstance((s) => s.map);
   const selectC2 = useSituation((s) => s.selectC2);
 
   const handleFly = (node: BotnetC2Node) => {
     soundEngine.playClick();
     selectC2(node.id);
-    if (map) {
-      map.flyTo({
-        center: [node.lon, node.lat],
-        zoom: 5.2,
-        duration: 1800,
-        essential: true,
-      });
-    }
   };
 
   return (
@@ -772,7 +771,7 @@ function C2Rows({ botnets, now }: { botnets: BotnetC2Node[]; now: number }) {
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-ink-3">
                   <span className="truncate max-w-[200px]">{node.asn}</span>
-                  <span className="text-ink-4">{node.country}</span>
+                  <span className="text-ink-4">{node.country === "XX" ? "N/A" : node.country}</span>
                 </div>
               </div>
             </li>

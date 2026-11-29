@@ -47,6 +47,8 @@ const Globe = dynamic(() => import("@/components/map/globe").then((mod) => mod.G
 // Only needed once something is selected, so they stay out of the first load.
 const IncidentPanel = dynamic(() => import("@/components/hud/detail-panel").then((mod) => mod.IncidentPanel));
 const CvePanel = dynamic(() => import("@/components/hud/detail-panel").then((mod) => mod.CvePanel));
+const C2InspectorPanel = dynamic(() => import("@/components/hud/c2-panel").then((mod) => mod.C2InspectorPanel));
+const TheaterBar = dynamic(() => import("@/components/hud/theater-bar").then((mod) => mod.TheaterBar), { ssr: false });
 const ThreatActorModal = dynamic(() => import("@/components/hud/threat-actor-modal").then((mod) => mod.ThreatActorModal));
 const ReplayDock = dynamic(() => import("@/components/hud/replay-dock").then((mod) => mod.ReplayDock));
 const AmIAffectedModal = dynamic(() => import("@/components/hud/am-i-affected-modal").then((mod) => mod.AmIAffectedModal));
@@ -181,9 +183,12 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
   const selectedId = useSituation((s) => s.selectedId);
   const selectedCve = useSituation((s) => s.selectedCve);
   const selectedActor = useSituation((s) => s.selectedActor);
+  const selectedC2Id = useSituation((s) => s.selectedC2Id);
   const select = useSituation((s) => s.select);
   const selectCve = useSituation((s) => s.selectCve);
   const selectActor = useSituation((s) => s.selectActor);
+  const selectC2 = useSituation((s) => s.selectC2);
+  const selectSatellite = useSituation((s) => s.selectSatellite);
   const cinema = useSituation((s) => s.cinema);
   const setCinema = useSituation((s) => s.setCinema);
   const tacticalCrt = useSituation((s) => s.tacticalCrt);
@@ -313,6 +318,18 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
   }, [snapshot.fresh, snapshot.kev, snapshot.trending]);
   const vulns = useMemo(() => [...vulnIndex.values()], [vulnIndex]);
   const selectedVuln = selectedCve ? vulnIndex.get(selectedCve) : undefined;
+  const selectedC2 = useMemo(
+    () => (selectedC2Id ? (snapshot.botnetC2s ?? []).find((node) => node.id === selectedC2Id) : undefined),
+    [selectedC2Id, snapshot.botnetC2s],
+  );
+  const c2Peers = useMemo(() => {
+    if (!selectedC2) return [];
+    return (snapshot.botnetC2s ?? []).filter(
+      (other) =>
+        other.id !== selectedC2.id &&
+        (other.framework.toLowerCase() === selectedC2.framework.toLowerCase() || other.country === selectedC2.country),
+    );
+  }, [selectedC2, snapshot.botnetC2s]);
 
   useEffect(() => {
     // A CVE that is not in the live snapshot gets its own page.
@@ -345,7 +362,15 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
-      const modalOpen = shortcutsOpen || demoOpen || wargamesOpen || reconOpen;
+      const modalOpen =
+        shortcutsOpen ||
+        demoOpen ||
+        wargamesOpen ||
+        reconOpen ||
+        amIAffectedOpen ||
+        threatRadarOpen ||
+        threatMatrixOpen ||
+        Boolean(selectedActor);
       if (modalOpen) {
         // Native `<dialog>` handles Escape directly; prevent map hotkeys from firing behind modals.
         return;
@@ -359,7 +384,13 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
         else {
           select(null);
           selectCve(null);
+          selectC2(null);
+          selectSatellite(null);
         }
+      } else if (event.key.toLowerCase() === "d") {
+        event.preventDefault();
+        soundEngine.playClick();
+        toggleLayer("terminator");
       } else if (event.key.toLowerCase() === "c" || event.key.toLowerCase() === "p") {
         event.preventDefault();
         setCinema(!cinema);
@@ -440,7 +471,7 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cinema, setCinema, select, selectCve, step, shortcutsOpen, demoOpen, wargamesOpen, reconOpen, toggleMute, toggleLayer, replay.active, setReplay, amIAffectedOpen, setAmIAffectedOpen, threatRadarOpen, setThreatRadarOpen, threatMatrixOpen, setThreatMatrixOpen, map]);
+  }, [cinema, setCinema, select, selectCve, selectC2, selectSatellite, selectedActor, step, shortcutsOpen, demoOpen, wargamesOpen, reconOpen, toggleMute, toggleLayer, replay.active, setReplay, amIAffectedOpen, setAmIAffectedOpen, threatRadarOpen, setThreatRadarOpen, threatMatrixOpen, setThreatMatrixOpen, map]);
 
   const onHover = useCallback((incident: Incident | null, point: { x: number; y: number } | null) => {
     setHovered(incident && point ? { incident, x: point.x, y: point.y } : null);
@@ -451,7 +482,7 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
   }, []);
   const closeCluster = useCallback(() => setCluster(null), []);
 
-  const panelOpen = Boolean(selected || selectedVuln);
+  const panelOpen = Boolean(selected || selectedVuln || selectedC2);
   const sidebarMax = sidebarMaximum(viewport.w - (panelOpen ? PANEL : 0));
   const sidebarWidth = clampSidebarWidth(preferredSidebarWidth, sidebarMax);
   const sidebarInset = sidebarOpen ? sidebarWidth + 32 : 0;
@@ -500,21 +531,21 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
           <SubseaCablesPulse
             hudLeft={patchInsetLeft}
             hudBottom={patchDockOpen && patchDockFits ? 236 : patchDockFits ? 56 : 16}
-            showHud={!mobile && !cinema && patchAvailableWidth >= 1150}
+            showHud={!mobile && !cinema && patchAvailableWidth >= 780}
           />
           <OrbitalHud />
           <OrbitalSurveillance
             incidents={filtered}
             hudLeft={patchInsetLeft}
             hudBottom={patchDockOpen && patchDockFits ? 236 : patchDockFits ? 56 : 16}
-            showHud={!mobile && !cinema && patchAvailableWidth >= 880}
+            showHud={!mobile && !cinema && patchAvailableWidth >= 640}
           />
           <BallisticEngine
             incidents={filtered}
             botnetC2s={snapshot.botnetC2s ?? []}
             hudLeft={patchInsetLeft}
             hudBottom={patchDockOpen && patchDockFits ? 236 : patchDockFits ? 56 : 16}
-            showHud={!mobile && !cinema && patchAvailableWidth >= 620}
+            showHud={!mobile && !cinema && patchAvailableWidth >= 480}
           />
         </GlobeErrorBoundary>
       ) : (
@@ -523,7 +554,7 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
       <AsciiAtlas />
       {/* Tags are desktop-only; on phones they were still laid out on every frame while hidden. */}
       {!mobile ? (
-        <DataTags incidents={filtered} now={now} insetLeft={sidebarInset} insetRight={selectedId || selectedCve ? PANEL + 16 : 0} insetBottom={tagBottom} />
+        <DataTags incidents={filtered} now={now} insetLeft={sidebarInset} insetRight={panelOpen ? PANEL + 16 : 0} insetBottom={tagBottom} />
       ) : null}
 
       <div className={cn("pointer-events-none transition-opacity duration-500", cinema && "opacity-0")}>
@@ -581,6 +612,7 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
 
         {selected ? <IncidentPanel incident={selected} related={related} /> : null}
         {!selected && selectedVuln ? <CvePanel vuln={selectedVuln} /> : null}
+        {!selected && !selectedVuln && selectedC2 ? <C2InspectorPanel node={selectedC2} peers={c2Peers} /> : null}
         <PatchStrip
           insetLeft={patchInsetLeft}
           insetRight={patchInsetRight}
@@ -661,6 +693,11 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
           </form>
         </div>
       )}
+
+      <TheaterBar
+        centerX={patchInsetLeft + patchAvailableWidth / 2}
+        visible={!mobile && !cinema && !wargameSim?.active && patchAvailableWidth >= 560}
+      />
 
       {wargameSim?.active && !wargamesOpen && !cinema && (
         <div className="pointer-events-auto fixed top-[76px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full border border-confirmed/40 bg-space/95 px-4 py-2 font-mono text-xs shadow-2xl backdrop-blur-md">

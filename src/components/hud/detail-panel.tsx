@@ -254,13 +254,25 @@ export function IncidentPanel({ incident, related }: { incident: Incident; relat
         <p className="mt-5 text-[17px] font-medium leading-snug tracking-[-0.005em] text-ink">{incident.title}</p>
         {incident.summary ? <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{incident.summary}</p> : null}
 
-        {facts.length ? (
+        {facts.length > 0 || incident.domain ? (
           <div className="mt-4 flex flex-wrap gap-1.5">
             {facts.map((fact) => (
               <span key={fact} className={CHIP}>
                 {fact}
               </span>
             ))}
+            {incident.domain && (
+              <a
+                href={`https://www.virustotal.com/gui/domain/${encodeURIComponent(incident.domain)}`}
+                target="_blank"
+                rel="noreferrer"
+                className="press inline-flex h-7 items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 font-mono text-[11px] font-bold text-cyan-300 transition-colors hover:bg-cyan-500/20"
+                title={`Inspect ${incident.domain} on VirusTotal`}
+              >
+                <span>VT Intel</span>
+                <ArrowUpRight className="size-3" />
+              </a>
+            )}
           </div>
         ) : null}
 

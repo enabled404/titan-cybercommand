@@ -94,26 +94,26 @@ export function TopBar({
   return (
     <header className="pointer-events-auto flex h-14 items-center justify-between gap-2 bg-space/90 px-3 backdrop-blur-md border-b border-white/[0.06] sm:gap-3 sm:px-4">
       {/* Brand & Readiness Posture */}
-      <div className="flex min-w-0 shrink items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <Link
           href="/"
           onClick={() => soundEngine.playClick()}
-          className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-0.5 pr-1 transition-opacity hover:opacity-90 sm:pr-2"
+          className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full py-1 pl-0.5 pr-1 transition-opacity hover:opacity-90"
           aria-label="Titan Cyber Command home"
         >
           <BrandMark className="size-[20px] shrink-0 text-cyan-400" />
-          <span className="truncate font-semicondensed text-[14px] font-bold tracking-tight text-ink sm:text-[18px]">
+          <span className="font-semicondensed text-[14px] font-bold tracking-tight text-ink sm:text-[16px] xl:text-[17px]">
             Titan <span className="text-cyan-400">Cyber Command</span>
           </span>
         </Link>
-        <div className="hidden xs:block sm:block">
+        <div className="hidden shrink-0 sm:block">
           <DefconBadge stats={stats} onOpenThreatMatrix={onOpenThreatMatrix} />
         </div>
       </div>
 
-      {/* Center: Live CVE Ticker (Controlled width, never wraps) */}
+      {/* Center: Live CVE Ticker (Only at ultra-wide viewports where it has breathing room) */}
       {ticker ? (
-        <div className="hidden min-w-0 max-w-[220px] flex-1 xl:block 2xl:max-w-md">
+        <div className="hidden min-w-0 max-w-[260px] flex-1 2xl:block">
           {ticker}
         </div>
       ) : null}
@@ -122,7 +122,7 @@ export function TopBar({
       <div className="flex shrink-0 items-center gap-1.5">
         {/* Tactical Operations Segmented Dock (only on interactive Situation Room) */}
         {hasTacticalOps && (
-          <div className="glass-pill hidden items-center gap-0.5 rounded-full p-0.5 lg:flex">
+          <div className="glass-pill hidden items-center gap-0.5 rounded-full p-0.5 xl:flex">
             {onOpenAmIAffected && (
               <button
                 type="button"
@@ -131,7 +131,7 @@ export function TopBar({
                   onOpenAmIAffected();
                 }}
                 className={cn(
-                  "press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] font-bold transition-colors",
+                  "press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] font-bold transition-colors",
                   isAmIAffectedActive
                     ? "bg-cyan-500/25 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
                     : "text-cyan-300 hover:bg-cyan-500/15 hover:text-cyan-200",
@@ -140,7 +140,8 @@ export function TopBar({
                 aria-label="Am I Affected? Domain Exposure Scanner"
               >
                 <ShieldCheck size={12} weight="bold" />
-                <span>AM I AFFECTED?</span>
+                <span className="hidden 2xl:inline">AM I AFFECTED?</span>
+                <span className="2xl:hidden">EXPOSURE</span>
               </button>
             )}
             {onOpenThreatRadar && (
@@ -151,7 +152,7 @@ export function TopBar({
                   onOpenThreatRadar();
                 }}
                 className={cn(
-                  "press flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] font-bold transition-colors",
+                  "press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] font-bold transition-colors",
                   isThreatRadarActive
                     ? "bg-cyan-500/25 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
                     : "text-cyan-300 hover:bg-cyan-500/15 hover:text-cyan-200",
@@ -164,7 +165,7 @@ export function TopBar({
                   <span className="size-1.5 rounded-full bg-cyan-400" />
                 </span>
                 <Broadcast size={12} weight="bold" />
-                <span>THREAT RADAR</span>
+                <span>RADAR</span>
               </button>
             )}
             {onOpenThreatMatrix && (
@@ -175,12 +176,12 @@ export function TopBar({
                   onOpenThreatMatrix();
                 }}
                 className={cn(
-                  "press flex h-7 items-center gap-1.5 rounded-full px-2.5 font-mono text-[11px] font-bold transition-colors",
+                  "press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] font-bold transition-colors",
                   isThreatMatrixActive
                     ? "bg-red-500/25 text-red-200 shadow-[0_0_10px_rgba(239,68,68,0.4)]"
                     : "text-red-400 hover:bg-red-500/15 hover:text-red-300",
                 )}
-                title="Launch Global Cyber Threat Matrix & Country Leaderboard (M)"
+                title="Launch Global Cyber Threat Matrix & Country Leaderboard (X)"
                 aria-label="Global Cyber Threat Matrix"
               >
                 <Radioactive size={12} weight="bold" />
@@ -194,7 +195,7 @@ export function TopBar({
                   soundEngine.playClick();
                   onOpenRecon();
                 }}
-                className="press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] text-cyan-300 transition-colors hover:bg-cyan-500/15 hover:text-cyan-200"
+                className="press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] text-cyan-300 transition-colors hover:bg-cyan-500/15 hover:text-cyan-200"
                 title="Launch Target Recon OSINT Scanner (R)"
                 aria-label="Launch Target Recon OSINT Scanner"
               >
@@ -210,7 +211,7 @@ export function TopBar({
                   soundEngine.playClick();
                   onOpenWargames();
                 }}
-                className="press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] text-confirmed transition-colors hover:bg-confirmed/15 hover:text-red-300"
+                className="press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] text-confirmed transition-colors hover:bg-confirmed/15 hover:text-red-300"
                 title="Launch WarGames Simulation (W)"
                 aria-label="Launch WarGames Simulation"
               >
@@ -227,7 +228,7 @@ export function TopBar({
                   onToggleReplay();
                 }}
                 className={cn(
-                  "press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] transition-colors",
+                  "press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] transition-colors",
                   isReplayActive
                     ? "bg-cyan-500/25 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
                     : "text-ink-3 hover:bg-white/10 hover:text-ink",
@@ -236,7 +237,7 @@ export function TopBar({
                 aria-label={isReplayActive ? "Stop 24h Replay" : "Start 24h Attack Replay"}
               >
                 <ClockCounterClockwise size={12} weight="bold" />
-                <span>{isReplayActive ? "REPLAYING" : "24H REPLAY"}</span>
+                <span>{isReplayActive ? "REPLAYING" : "REPLAY"}</span>
               </button>
             )}
 
@@ -248,7 +249,7 @@ export function TopBar({
                   onTogglePatrol();
                 }}
                 className={cn(
-                  "press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] transition-colors",
+                  "press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] transition-colors",
                   isPatrolActive
                     ? "bg-cyan-500/25 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
                     : "text-ink-3 hover:bg-white/10 hover:text-ink",
@@ -257,7 +258,7 @@ export function TopBar({
                 aria-label={isPatrolActive ? "Pause Cinematic Auto-Patrol" : "Start Cinematic Auto-Patrol"}
               >
                 <Compass size={12} weight="bold" className={cn(isPatrolActive && "motion-safe:animate-spin [animation-duration:12s]")} />
-                <span>{isPatrolActive ? "PATROLLING" : "PATROL"}</span>
+                <span>{isPatrolActive ? "STOP PATROL" : "PATROL"}</span>
               </button>
             )}
 
@@ -268,7 +269,7 @@ export function TopBar({
                   soundEngine.playClick();
                   onOpenDemo();
                 }}
-                className="press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] text-ink-2 transition-colors hover:bg-white/10 hover:text-ink"
+                className="press flex h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[10.5px] text-ink-2 transition-colors hover:bg-white/10 hover:text-ink"
                 title="Watch Master 1080p Demo Video (V)"
                 aria-label="Watch Master Demo Video"
               >
@@ -279,9 +280,9 @@ export function TopBar({
           </div>
         )}
 
-        {/* Mobile Quick Operations Dropdown (only when tactical actions exist) */}
+        {/* Compact Quick Operations Dropdown (up to xl so brand & nav never crowd) */}
         {hasTacticalOps && (
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center xl:hidden">
             <Popover open={opsOpen} onOpenChange={setOpsOpen}>
               <PopoverTrigger
                 onClick={() => soundEngine.playClick()}
@@ -336,7 +337,7 @@ export function TopBar({
                       className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 font-bold text-red-400 transition-colors hover:bg-red-500/15"
                     >
                       <Radioactive size={14} weight="bold" />
-                      <span>Threat Matrix (M)</span>
+                      <span>Threat Matrix (X)</span>
                     </button>
                   )}
                   {onOpenRecon && (
@@ -368,25 +369,23 @@ export function TopBar({
                     </button>
                   )}
                   {onToggleReplay && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onToggleReplay();
-                }}
-                className={cn(
-                  "press flex h-7 items-center gap-1 rounded-full px-2.5 font-mono text-[11px] transition-colors",
-                  isReplayActive
-                    ? "bg-cyan-500/25 text-cyan-200 shadow-[0_0_10px_rgba(6,182,212,0.4)]"
-                    : "text-ink-3 hover:bg-white/10 hover:text-ink",
-                )}
-                title="Replay last 24h of attacks in 30 seconds (Y)"
-                aria-label={isReplayActive ? "Stop 24h Replay" : "Start 24h Attack Replay"}
-              >
-                <ClockCounterClockwise size={12} weight="bold" />
-                <span>{isReplayActive ? "REPLAYING" : "24H REPLAY"}</span>
-              </button>
-            )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playClick();
+                        setOpsOpen(false);
+                        onToggleReplay();
+                      }}
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 transition-colors",
+                        isReplayActive ? "bg-cyan-500/20 font-bold text-cyan-200" : "text-ink-2 hover:bg-white/10",
+                      )}
+                      aria-label={isReplayActive ? "Stop 24h Replay" : "Start 24h Attack Replay"}
+                    >
+                      <ClockCounterClockwise size={14} weight="bold" />
+                      <span>{isReplayActive ? "Stop 24h Replay" : "24h Replay (Y)"}</span>
+                    </button>
+                  )}
 
             {onTogglePatrol && (
                     <button
@@ -462,12 +461,12 @@ export function TopBar({
             href={TIP_JAR_URL}
             target="_blank"
             rel="noreferrer"
-            className="hidden h-7 items-center gap-1 rounded-full px-2 font-mono text-[11px] font-bold text-amber-400 transition-colors hover:bg-amber-400/10 hover:text-amber-300 sm:flex"
+            className="hidden h-7 items-center gap-1 whitespace-nowrap rounded-full px-2 font-mono text-[11px] font-bold text-amber-400 transition-colors hover:bg-amber-400/10 hover:text-amber-300 sm:flex"
             title="Support development via Tip Jar"
             aria-label="Tip Jar"
           >
             <Heart size={12} weight="fill" className="text-amber-400" />
-            <span className="hidden md:inline">TIP JAR</span>
+            <span className="hidden 2xl:inline">TIP JAR</span>
           </a>
           <a
             href={REPO_URL}

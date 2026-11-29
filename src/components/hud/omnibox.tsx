@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowElbowDownLeft, MagnifyingGlass, Plus, ShieldWarning, Sparkle, Target, X } from "@phosphor-icons/react";
+import { ArrowElbowDownLeft, ArrowUpRight, MagnifyingGlass, Plus, Radio, ShieldWarning, Sparkle, Target, X } from "@phosphor-icons/react";
 import { useRouter } from "next/navigation";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 
@@ -9,9 +9,9 @@ import { StatusMark } from "@/components/kit/status-mark";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { allCountries, countryName } from "@/lib/countries";
 import { STATUS_LABEL, relativeTime } from "@/lib/format";
-import { normalizeReconDomain } from "@/lib/recon";
+import { isPublicIpv4, normalizeReconDomain } from "@/lib/recon";
 import { CURATED_THREAT_ACTORS } from "@/lib/threat-actors";
-import type { Incident, Vuln } from "@/lib/types";
+import type { BotnetC2Node, Incident, Vuln } from "@/lib/types";
 import { plural, productLabel } from "@/lib/og/copy";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/stores/access";
@@ -22,6 +22,8 @@ const PROMPTS = ["Was my bank hacked?", "Search a company, app or vendor", "Fort
 type Row =
   | { kind: "verdict"; key: string; found: number; flaws: number; exploited: number; mentions: number; query: string }
   | { kind: "exposure"; key: string; domain: string }
+  | { kind: "c2"; key: string; node: BotnetC2Node }
+  | { kind: "vt_ip"; key: string; ip: string }
   | { kind: "check"; key: string; query: string }
   | { kind: "incident"; key: string; incident: Incident }
   | { kind: "vuln"; key: string; vuln: Vuln }
@@ -40,6 +42,7 @@ export interface OmniboxHandle {
 interface OmniboxProps {
   incidents: Incident[];
   vulns: Vuln[];
+  botnetC2s?: BotnetC2Node[];
   onAsk: (question: string) => void;
   /** Lets the phone layout raise its sheet so the results are not below the fold. */
   onFocusChange?: (focused: boolean) => void;
@@ -51,7 +54,7 @@ function lookupQuestion(query: string): string {
   return `What is the latest on ${query} in cybersecurity: any breach, attack or exploited vulnerability in the last 30 days? Who is affected, and what should they do?`;
 }
 
-export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox({ incidents, vulns, onAsk, onFocusChange, size = "lg" }, ref) {
+export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox({ incidents, vulns, botnetC2s = [], onAsk, onFocusChange, size = "lg" }, ref) {
   // Asking runs a cited answer on Valyu, which needs an account; searching the live lists does not.
   const ask = (question: string) => {
     if (useAccess.getState().requireAccount("answers")) onAsk(question);
@@ -60,6 +63,7 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
   const select = useSituation((s) => s.select);
   const selectCve = useSituation((s) => s.selectCve);
   const selectActor = useSituation((s) => s.selectActor);
+  const selectC2 = useSituation((s) => s.selectC2);
   const inputRef = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
@@ -150,7 +154,21 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
         domain: cleanDomain,
       });
     }
-    if (looksLikeName && q.length >= 2)
+    const c2Hits =
+      nq.length >= 3
+        ? botnetC2s
+            .filter((node) => node.ip.includes(nq) || norm(node.framework).includes(nq) || (node.asn && norm(node.asn).includes(nq)))
+            .slice(0, 3)
+            .map((node) => ({ kind: "c2" as const, key: `c2-${node.id}`, node }))
+        : [];
+    if (c2Hits.length > 0) {
+      out.push(...c2Hits);
+    }
+    const publicIp = isPublicIpv4(q);
+    if (publicIp) {
+      out.push({ kind: "vt_ip", key: `vt-ip-${q}`, ip: q });
+    }
+    if (looksLikeName && q.length >= 2 && !publicIp)
       out.push({
         kind: "verdict",
         key: "verdict",
@@ -203,7 +221,7 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
       });
     out.push({ kind: "ask", key: "ask", query: q });
     return out;
-  }, [value, incidents, vulns]);
+  }, [value, incidents, vulns, botnetC2s]);
 
   const run = (row: Row) => {
     setOpen(false);
@@ -211,6 +229,12 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
       case "exposure":
         useSituation.getState().setAmIAffectedTarget(row.domain);
         useSituation.getState().setAmIAffectedOpen(true);
+        break;
+      case "c2":
+        selectC2(row.node.id);
+        break;
+      case "vt_ip":
+        window.open(`https://www.virustotal.com/gui/ip-address/${encodeURIComponent(row.ip)}`, "_blank", "noopener,noreferrer");
         break;
       case "incident":
         select(row.incident.id);
@@ -236,10 +260,6 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
         else ask(lookupQuestion(row.query));
         break;
       }
-      case "exposure":
-        useSituation.getState().setAmIAffectedTarget(row.domain);
-        useSituation.getState().setAmIAffectedOpen(true);
-        break;
       case "check":
         router.push(`/check?add=${encodeURIComponent(row.query)}`);
         break;
@@ -267,6 +287,7 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
       inputRef.current?.blur();
       select(null);
       selectCve(null);
+      selectC2(null);
     }
   };
 
@@ -437,6 +458,46 @@ function RowBody({ row }: { row: Row }) {
             </span>
             <span className="block truncate text-[12px] text-ink-3">
               Scan {row.domain} for DNS posture, linked CVEs and remediation priority
+            </span>
+          </span>
+        </>
+      );
+    case "c2":
+      return (
+        <>
+          <span className="flex size-7 items-center justify-center rounded-[8px] bg-fuchsia-500/20 text-fuchsia-300 ring-1 ring-inset ring-fuchsia-500/35">
+            <Radio className="size-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2 text-[14px] font-mono font-semibold text-ink">
+              <span>
+                {row.node.ip}:{row.node.port}
+              </span>
+              <span className="rounded bg-fuchsia-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-fuchsia-300">
+                C2 BEACON
+              </span>
+            </span>
+            <span className="block truncate text-[12px] text-ink-3">
+              {row.node.framework} · {row.node.country} {row.node.asn ? `· ${row.node.asn}` : ""}
+            </span>
+          </span>
+        </>
+      );
+    case "vt_ip":
+      return (
+        <>
+          <span className="flex size-7 items-center justify-center rounded-[8px] bg-cyan-500/15 text-cyan-300 ring-1 ring-inset ring-cyan-500/30">
+            <ArrowUpRight className="size-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-2 text-[14px] font-mono font-semibold text-ink">
+              <span>Inspect {row.ip} on VirusTotal</span>
+              <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-cyan-300">
+                OSINT
+              </span>
+            </span>
+            <span className="block truncate text-[12px] text-ink-3">
+              Open passive IPv4 reputation and detection report in a new tab
             </span>
           </span>
         </>

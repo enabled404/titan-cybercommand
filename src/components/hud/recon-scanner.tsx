@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Check, CheckCircle, Copy, Crosshair, MagnifyingGlass, ShieldCheck, ShieldWarning, WarningCircle, X } from "@phosphor-icons/react";
+import { ArrowUpRight, Check, CheckCircle, Copy, Crosshair, FileCode, LockKey, MagnifyingGlass, ShieldCheck, ShieldWarning, WarningCircle, X } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { useMapInstance } from "@/components/map/map-instance";
@@ -16,6 +16,7 @@ import {
   normalizeReconDomain,
   scoreReconPosture,
 } from "@/lib/recon";
+import { deterministicStixUuid } from "@/lib/stix";
 import type { Snapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useSituation } from "@/stores/situation";
@@ -41,12 +42,26 @@ interface DnsJsonResponse {
   Answer?: DnsJsonAnswer[];
 }
 
+interface VirusTotalReconData {
+  malicious?: number;
+  suspicious?: number;
+  harmless?: number;
+  undetected?: number;
+  reputation?: number;
+  reportUrl: string;
+}
+
 interface ReconResult {
   domain: string;
   nxdomain: boolean;
   dnsFailed: boolean;
   ipAddresses: string[];
+  ipv6Addresses: string[];
   mxRecords: string[];
+  nsRecords: string[];
+  dnsProvider: string | null;
+  dnssec: boolean;
+  caa: boolean;
   spfValid: boolean;
   dmarcEnforced: boolean;
   dmarcPresent: boolean;
@@ -54,6 +69,8 @@ interface ReconResult {
   grade: "A+" | "A" | "B" | "C" | "D" | "F";
   incidents: { title: string; status: string; date: string }[];
   cves: string[];
+  flaggedIps: { ip: string; source: string }[];
+  virustotal?: VirusTotalReconData;
 }
 
 function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
@@ -146,11 +163,17 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
       const isSubdomain = apexDomain !== cleanDomain;
 
       let ips: string[] = [];
+      let ipv6s: string[] = [];
       let mxList: string[] = [];
+      let nsList: string[] = [];
+      let dnsProvider: string | null = null;
+      let dnssec = false;
+      let caa = false;
       let txtStrings: string[] = [];
       let dmarcStrings: string[] = [];
       let nxdomain = false;
       let partial = false;
+      let virustotal: VirusTotalReconData | undefined;
 
       // Primary: Call the internal backend resolver (bypasses client-side DoH blockers & adblockers)
       let backendResolved = false;
@@ -163,11 +186,19 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
           const data = await res.json();
           if (data && !data.error) {
             ips = data.ips ?? [];
+            ipv6s = data.ipv6 ?? [];
             mxList = data.mx ?? [];
+            nsList = data.ns ?? [];
+            dnsProvider = typeof data.dnsProvider === "string" ? data.dnsProvider : null;
+            dnssec = Boolean(data.dnssec);
+            caa = Boolean(data.caa);
             txtStrings = data.txt ?? [];
             dmarcStrings = data.dmarc ?? [];
             nxdomain = Boolean(data.nxdomain);
             partial = Boolean(data.partial);
+            if (data.virustotal && typeof data.virustotal.reportUrl === "string") {
+              virustotal = data.virustotal as VirusTotalReconData;
+            }
             backendResolved = true;
           }
         }
@@ -250,12 +281,20 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
       const hasDmarcPresent = extractDmarcPresent(dmarcStrings);
 
       const correlated = correlateReconIntel(cleanDomain, snapshot);
+      const c2Set = new Map((snapshot.botnetC2s ?? []).map((n) => [n.ip, n.framework]));
+      const etSet = new Set(snapshot.telemetry?.compromisedSample ?? []);
+      const flaggedIps: { ip: string; source: string }[] = [];
+      for (const ip of ips) {
+        if (c2Set.has(ip)) flaggedIps.push({ ip, source: `Tracked C2 (${c2Set.get(ip)})` });
+        else if (etSet.has(ip)) flaggedIps.push({ ip, source: "Emerging Threats Compromised Host" });
+      }
+
       const { score, grade } = scoreReconPosture({
         nxdomain,
         spfValid: hasSpf,
         dmarcEnforced: hasDmarcEnforced,
         dmarcPresent: hasDmarcPresent,
-        incidentCount: correlated.incidents.length,
+        incidentCount: correlated.incidents.length + flaggedIps.length,
         cveCount: correlated.cves.length,
       });
 
@@ -264,7 +303,12 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
         nxdomain,
         dnsFailed: partial,
         ipAddresses: ips.slice(0, 4),
+        ipv6Addresses: ipv6s.slice(0, 2),
         mxRecords: mxList.slice(0, 3),
+        nsRecords: nsList.slice(0, 3),
+        dnsProvider,
+        dnssec,
+        caa,
         spfValid: hasSpf,
         dmarcEnforced: hasDmarcEnforced,
         dmarcPresent: hasDmarcPresent,
@@ -272,6 +316,10 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
         grade,
         incidents: correlated.incidents,
         cves: correlated.cves,
+        flaggedIps,
+        virustotal: virustotal ?? {
+          reportUrl: `https://www.virustotal.com/gui/domain/${encodeURIComponent(cleanDomain)}`,
+        },
       });
 
       const exactInc = snapshot.incidents.find((i) => {
@@ -291,7 +339,7 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
         if (map) {
           map.flyTo({ center: targetCoords, zoom: 4.8, pitch: 42, duration: 2500, essential: true });
         }
-      } else if (nxdomain && reconTarget?.domain === cleanDomain) {
+      } else {
         setReconTarget(null);
       }
       soundEngine.playRadarPing();
@@ -321,9 +369,17 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
         ? `DNS Status: NXDOMAIN (Domain did not resolve in public DNS)`
         : `Passive Posture Score: ${result.grade} (${result.score}/100)`,
       `Resolved IP Addresses: ${result.ipAddresses.join(", ") || (result.nxdomain ? "None (NXDOMAIN)" : "No A records returned")}`,
+      `DNS Provider: ${result.dnsProvider || (result.nsRecords[0] ?? "Unknown")}`,
+      `DNSSEC Validation (AD): ${result.dnssec ? "VALIDATED" : "NOT VALIDATED"}`,
+      `CAA TLS Issuance Policy: ${result.caa ? "CONFIGURED" : "NOT DETECTED"}`,
       `MX Mail Servers: ${result.mxRecords.join(", ") || "None"}`,
       `SPF Record: ${result.spfValid ? "PRESENT (v=spf1)" : "MISSING"}`,
       `DMARC Policy (_dmarc): ${dmarcSummary}`,
+      ...(typeof result.virustotal?.malicious === "number"
+        ? [
+            `VirusTotal Consensus: ${result.virustotal.malicious} malicious, ${result.virustotal.suspicious ?? 0} suspicious, ${result.virustotal.harmless ?? 0} harmless`,
+          ]
+        : []),
       result.incidents.length > 0
         ? `Snapshot Incident Matches: ${result.incidents.map((i) => `${i.title} (${i.status})`).join("; ")}`
         : `Snapshot Incident Matches: None matched in current window (absence is not proof of safety)`,
@@ -341,6 +397,67 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
     } catch {
       toast.error("Clipboard access denied in this browser context");
     }
+  };
+
+  const handleExportStix = () => {
+    if (!result || result.nxdomain) return;
+    soundEngine.playRadarPing();
+    const nowIso = new Date().toISOString();
+    const domainObjId = `domain-name--${deterministicStixUuid("recon-domain", result.domain)}`;
+    const ipv4Objs = result.ipAddresses.map((ip) => ({
+      type: "ipv4-addr" as const,
+      spec_version: "2.1" as const,
+      id: `ipv4-addr--${deterministicStixUuid("recon-ip", ip)}`,
+      value: ip,
+    }));
+    const ipv6Objs = result.ipv6Addresses.map((ip) => ({
+      type: "ipv6-addr" as const,
+      spec_version: "2.1" as const,
+      id: `ipv6-addr--${deterministicStixUuid("recon-ipv6", ip)}`,
+      value: ip,
+    }));
+    const bundle = {
+      type: "bundle",
+      id: `bundle--${deterministicStixUuid("recon-bundle", `${result.domain}:${nowIso}`)}`,
+      spec_version: "2.1",
+      objects: [
+        {
+          type: "observed-data",
+          spec_version: "2.1",
+          id: `observed-data--${deterministicStixUuid("recon-obs", result.domain)}`,
+          created: nowIso,
+          modified: nowIso,
+          first_observed: nowIso,
+          last_observed: nowIso,
+          number_observed: 1,
+          object_refs: [domainObjId, ...ipv4Objs.map((o) => o.id), ...ipv6Objs.map((o) => o.id)],
+        },
+        {
+          type: "domain-name",
+          spec_version: "2.1",
+          id: domainObjId,
+          value: result.domain,
+        },
+        ...ipv4Objs,
+        ...ipv6Objs,
+        ...result.cves.map((cve) => ({
+          type: "vulnerability",
+          spec_version: "2.1",
+          id: `vulnerability--${deterministicStixUuid("recon-cve", cve)}`,
+          created: nowIso,
+          modified: nowIso,
+          name: cve,
+        })),
+      ],
+    };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `titan-recon-${result.domain.replace(/[^a-z0-9.-]/gi, "_")}.stix21.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast.success(`STIX 2.1 recon bundle exported for ${result.domain}`);
   };
 
   const handleScan = async (e: React.FormEvent) => {
@@ -488,7 +605,18 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
                     {copied ? <Check size={11} weight="bold" className="text-emerald-400" /> : <Copy size={11} />}
                     <span>{copied ? "COPIED" : "COPY DOSSIER"}</span>
                   </button>
-                  {reconTarget && (
+                  {!result.nxdomain && (
+                    <button
+                      type="button"
+                      onClick={handleExportStix}
+                      className="press flex min-h-6 items-center gap-1 rounded bg-emerald-500/10 px-2 font-mono text-[10px] text-emerald-300 transition-colors hover:bg-emerald-500/20"
+                      title="Export STIX 2.1 passive recon observables"
+                    >
+                      <FileCode size={11} />
+                      <span>STIX 2.1</span>
+                    </button>
+                  )}
+                  {reconTarget && reconTarget.domain === result.domain && (
                     <>
                       <button
                         type="button"
@@ -614,7 +742,108 @@ export function ReconScannerModal({ open, onClose, snapshot }: { open: boolean; 
                   </div>
                 </div>
               </div>
+              <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3.5">
+                {result.dnssec ? (
+                  <LockKey size={20} weight="fill" className="shrink-0 text-emerald-400" />
+                ) : (
+                  <LockKey size={20} className="shrink-0 text-ink-4" />
+                )}
+                <div>
+                  <div className="font-mono text-xs font-bold text-ink">DNSSEC Validation</div>
+                  <div className="text-[11px] text-ink-4">
+                    {result.dnssec ? "Authenticated Data (AD) Verified" : "Unsigned or Unvalidated DNS Zone"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-3.5">
+                {result.caa ? (
+                  <CheckCircle size={20} weight="fill" className="shrink-0 text-emerald-400" />
+                ) : (
+                  <WarningCircle size={20} className="shrink-0 text-ink-4" />
+                )}
+                <div className="min-w-0">
+                  <div className="font-mono text-xs font-bold text-ink">CAA & DNS Infrastructure</div>
+                  <div className="truncate text-[11px] text-ink-4">
+                    {result.caa ? "CAA Restricted" : "No CAA Record"}
+                    {result.dnsProvider ? ` · ${result.dnsProvider}` : ""}
+                    {result.ipv6Addresses.length > 0 ? " · IPv6" : ""}
+                  </div>
+                </div>
+              </div>
             </div>
+
+            {/* Optional Server-Enriched VirusTotal Consensus (only shown when live VT stats are returned) */}
+            {typeof result.virustotal?.malicious === "number" && !result.nxdomain && (
+              <div className="rounded-xl border border-cyan-500/25 bg-cyan-950/15 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-cyan-300">
+                    VirusTotal Multi-Engine Consensus
+                  </span>
+                  <a
+                    href={result.virustotal.reportUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-[10.5px] text-cyan-300 hover:underline"
+                  >
+                    <span>FULL REPORT</span>
+                    <ArrowUpRight size={11} />
+                  </a>
+                </div>
+                <div className="mt-2.5 grid grid-cols-4 gap-2 font-mono text-xs">
+                  <div className="rounded-lg bg-space/80 p-2 text-center">
+                    <div className="text-[9.5px] uppercase text-ink-4">Malicious</div>
+                    <div className={cn("mt-0.5 text-sm font-bold tabular", result.virustotal.malicious > 0 ? "text-confirmed" : "text-emerald-400")}>
+                      {result.virustotal.malicious}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-space/80 p-2 text-center">
+                    <div className="text-[9.5px] uppercase text-ink-4">Suspicious</div>
+                    <div className={cn("mt-0.5 text-sm font-bold tabular", (result.virustotal.suspicious ?? 0) > 0 ? "text-amber-400" : "text-ink-2")}>
+                      {result.virustotal.suspicious ?? 0}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-space/80 p-2 text-center">
+                    <div className="text-[9.5px] uppercase text-ink-4">Harmless</div>
+                    <div className="mt-0.5 text-sm font-bold text-emerald-400 tabular">{result.virustotal.harmless ?? 0}</div>
+                  </div>
+                  <div className="rounded-lg bg-space/80 p-2 text-center">
+                    <div className="text-[9.5px] uppercase text-ink-4">Undetected</div>
+                    <div className="mt-0.5 text-sm font-bold text-ink-3 tabular">{result.virustotal.undetected ?? 0}</div>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] text-ink-4">
+                  Zero detections reflect third-party vendor coverage at last scan and never guarantee safety.
+                </p>
+              </div>
+            )}
+
+            {/* Flagged IP Infrastructure Matches */}
+            {result.flaggedIps.length > 0 && (
+              <div className="space-y-2">
+                <div className="font-mono text-[11px] uppercase tracking-wider text-confirmed">
+                  Active Infrastructure Feed Matches
+                </div>
+                {result.flaggedIps.map((hit) => (
+                  <div
+                    key={`${hit.ip}-${hit.source}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-confirmed/40 bg-confirmed/10 px-3 py-2 font-mono text-xs text-red-200"
+                  >
+                    <span>
+                      IP <strong>{hit.ip}</strong> matched {hit.source}
+                    </span>
+                    <a
+                      href={`https://www.virustotal.com/gui/ip-address/${encodeURIComponent(hit.ip)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[10.5px] text-cyan-300 hover:underline"
+                    >
+                      <span>VT IP</span>
+                      <ArrowUpRight size={10} />
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* Threat Intelligence Correlations */}
             <div className="space-y-3">
