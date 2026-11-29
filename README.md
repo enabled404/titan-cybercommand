@@ -18,33 +18,44 @@
   </a>
 </p>
 
-Titan Cyber Command is a live map of cyber warfare.
+Titan Cyber Command is an open-source, real-time global cyber warfare and threat intelligence command platform.
 
 [![Titan Cyber Command Live Demo](docs/demo.gif)](https://titan-cybercommand.vercel.app)
 
-🎥 **[Watch Master 1080p Briefing Video (MP4 with Synth Audio)](docs/demo.mp4)** | 🌐 **[VP9 WebM Master](docs/demo.webm)**
+**[Watch Master 1080p Briefing Video (MP4)](docs/demo.mp4)** | **[VP9 WebM Master](docs/demo.webm)** | **[Support via Tip Jar](https://saadkhalidhere.gumroad.com/l/tipjar)**
 
-Every breach, every threat actor, and every critical vulnerability, playing out on one globe in real time. Watch attacks arc across the planet, scan any domain to see what it is exposed to, and run a disaster simulation to see what breaks first. Threat intelligence that feels alive, not like a spreadsheet.
+Every sourced breach, actively exploited CVE, live botnet C2 beacon, dark-web extortion claim, phishing campaign, and internet connectivity outage, rendered on one interactive 3D globe in real time. Scan any public domain for DNS/mail/TLS posture and active exposure, inspect live C2 infrastructure with ready-to-use Suricata and STIX 2.1 exports, or run a cascading disaster simulation.
 
 ---
 
 ## Core Capabilities
 
-- **True Great-Circle Ballistic Particle Engine**: Real-time laser trajectories calculated using spherical geodesics (`@turf/great-circle`) arcing through the exosphere from global threat actor command hubs (APT28, Volt Typhoon, Lazarus, Charming Kitten) to victim targets. Features chromatic plasma comet heads, drifting spark particles, and concentric ground shockwaves with detonation flashes.
-- **Live Combat Intercept Feed (`T`)**: Collapsible real-time telemetry drawer streaming incoming intercepts, origin vectors, victim organizations, severity ratings, and live velocity calculations (e.g. `18.4+ ATK/S`).
-- **Orbital Telemetry HUD Reticle**: High-tech vector optical reticle enclosing the 3D globe with 360-degree compass degree tick marks, cardinal direction indicators (N, E, S, W), rotating radar sweep arm with cyan phosphor glow, and center targeting gimbal crosshairs.
-- **Cinematic Auto-Patrol Camera (`P` / `C`)**: Automated slow-orbit patrol view continuously rotating the globe for command center video wall displays and briefings.
-- **Target Recon Passive Scanner (`R`)**: Enter any domain (e.g. `tesla.com`, `apple.com`, or your company) to execute non-invasive OSINT reconnaissance: DNS routing, MX security, SPF/DMARC spoof defense, ransomware leak site exposures, and active CVE correlations with an automated Threat Posture rating (A+ to F).
-- **WarGames Cascading Disaster Simulator (`W`)**: Interactive simulation engine testing catastrophic scenarios including subsea fiber optic cable severance, global cloud hypervisor panic, and SCADA electrical grid infiltration with automated countermeasure deployment.
-- **STIX 2.1 Threat Intel Export**: One-click export of machine-readable STIX 2.1 JSON indicators of compromise (IoCs) and formatted Markdown dossiers for direct ingestion into enterprise SIEMs (Splunk, Microsoft Sentinel, Elastic).
-- **In-App Demo Video Briefing (`V`)**: Watch the high-definition master briefing video embedded directly in the application or download full 1080p MP4, animated GIF, or WebM masters with one click.
-- **Procedural DEFCON Audio Synthesizer (`M`)**: Built entirely on the Web Audio API with zero external audio downloads. Features a 55Hz sub-bass tactical reactor drone, stereo-panned laser swooshes, impact thuds, terminal relay clicks, and dual-frequency alert chimes.
-- **Submarine Internet Cables Layer**: Physical infrastructure layer rendering global deep-sea fiber optic cables (MAREA, Dunant, Grace Hopper, SEA-ME-WE 5, FASTER, 2Africa) directly on the ocean floor.
-- **In-App 1-Click Demo Recorder**: Built-in canvas capture engine allowing operators to record and download smooth 60fps HD video clips directly from their browser.
-- **New CVEs & CISA KEV**: Real-time ticker and index at `/cve` of critical CVEs published in the last 72 hours and flaws CISA confirmed actively exploited.
-- **Patch Now Dock**: Software currently weaponized by attackers today, explaining what can happen, who is affected, and what fixes it.
-- **Am I Affected?**: Select the apps, packages, and companies you use to see what attackers are exploiting in them.
-- **Agent Runbooks & MCP Server**: One-click runbooks for Claude Code, Codex, and Cursor, plus a read-only Model Context Protocol (MCP) server at `/api/mcp` and `llms.txt`.
+- **3D Token-Free Ballistic Globe & Astronomical Solar Terminator (`D`)**: Powered by MapLibre GL, OpenFreeMap vector tiles, NASA Blue Marble relief, and NASA VIIRS Black Marble city lights. Includes a real-time astronomical solar day/night terminator showing sunlit and off-hours SOC hemispheres, global theater quick-jump camera presets (`GLOBAL`, `AMERICAS`, `EUROPE`, `INDO-PAC`, `MENA`, `SUBSEA`), and spherical geodesic ballistic trajectories (`@turf/great-circle`).
+- **Botnet C2 Beacon Tracker & Infrastructure Inspector**: Aggregates live Cobalt Strike beacons and Feodo Tracker botnet C2 relays with ASN-based geolocation. Click any C2 node on the 3D globe, in the sidebar, or from the Omnibox to open a full C2 dossier with Suricata IDS rules, firewall egress block entries, STIX 2.1 indicator bundles, and VirusTotal IP deep links.
+- **Global Cyber Threat Matrix (`X`)**: Deterministic readiness posture computed from live 24h incident velocity, CISA KEV additions, SANS ISC InfoCon condition, and active outages. Includes a sortable and keyboard-accessible country leaderboard, targeted sector breakdown, live SANS DShield attacking sources, OpenPhish active phishing telemetry (safely defanged), Proofpoint Emerging Threats compromised hosts, state-nexus correlation, and spec-compliant STIX 2.1 report export.
+- **Live Threat Radar (`B`)**: Unified real-time feed tracking dark-web ransomware leak sites, CISA emergency alerts and ICS directives, and 8 breaking cybersecurity threat wires (BleepingComputer, The Record, The Hacker News, Dark Reading, SecurityWeek, Krebs on Security, CyberScoop, and SANS ISC Handler Diaries).
+- **Target Recon Passive OSINT Scanner (`R`) & Am I Affected? (`A`)**: Enter any public domain to run non-invasive passive DNS reconnaissance (IPv4/IPv6, MX, NS cloud DNS provider fingerprinting, SPF, DMARC enforcement, DNSSEC validation, and CAA TLS policy), cross-reference against live incidents, CISA KEV CVEs, tracked C2 IPs, and optional cached VirusTotal multi-engine verdicts.
+- **Orbital Surveillance (`O`) & Subsea Fiber Telemetry (`S`)**: Keplerian orbital tracking for LEO/MEO/GEO reconnaissance constellations alongside physical transoceanic submarine fiber routes (MAREA, Dunant, Grace Hopper, SEA-ME-WE 5, FASTER, 2Africa) with animated packet flow and landing terminal inspection.
+- **24-Hour Time-Travel Replay (`Y`) & Live Combat Telemetry (`T`)**: Scrub through the last 24 hours of global incidents in sequence, filter incoming intercepts by severity/exploit/C2, and jump directly to affected regions on the globe.
+- **WarGames Cascading Disaster Simulator (`W`)**: Interactive tabletop simulation engine modeling subsea fiber cuts, cloud hypervisor failures, and SCADA grid disruptions with countermeasure response flows.
+- **Procedural DEFCON Audio Engine (`M`)**: Synthesized entirely on the Web Audio API with zero external audio assets.
+- **Agent Runbooks & Read-Only MCP Server**: One-click remediation runbooks for Claude Code, Codex, and Cursor, plus a hardened Model Context Protocol (MCP) server at `/api/mcp` and `/llms.txt`.
+
+---
+
+## Live Public Threat Intelligence Sources
+
+| Feed | Intelligence Provided |
+| :--- | :--- |
+| **CISA KEV & Advisories** | Actively exploited vulnerabilities, ICS advisories, and emergency directives |
+| **NVD / CVE.org / GitHub GHSA** | Critical CVEs published in the last 72h, CVSS/EPSS scoring, and malicious packages |
+| **SANS ISC InfoCon & DShield** | Global internet storm condition, handler diaries, and top live attacking IPv4 sources |
+| **OpenPhish** | Live active phishing infrastructure, targeted brand counts, and defanged URL telemetry |
+| **Proofpoint Emerging Threats** | Active compromised host IPv4 feed for egress defense and Target Recon cross-checks |
+| **Cobalt Strike & Feodo Tracker** | Active botnet command-and-control beacon infrastructure and relay endpoints |
+| **RansomLook & SEC EDGAR 8-K** | Unverified leak-site claims kept strictly distinct from confirmed Item 1.05 filings |
+| **Georgia Tech IODA** | Country-level internet connectivity disruptions and outage events |
+| **Breaking Threat Wire (8 Feeds)** | Real-time security reporting across 8 primary cybersecurity newsrooms |
 
 ---
 
@@ -52,16 +63,24 @@ Every breach, every threat actor, and every critical vulnerability, playing out 
 
 | Key | Operation |
 | :--- | :--- |
-| `W` | Launch WarGames Cascading Disaster Simulator |
-| `R` | Launch Target Recon Passive OSINT Scanner |
-| `V` | Watch Master Demo Briefing Video & Export Artifacts |
-| `P` / `C` | Toggle Cinematic Auto-Patrol / Command View |
-| `T` | Toggle Live Combat Intercept Telemetry Drawer |
-| `M` | Toggle Procedural DEFCON Sound Synthesizer |
-| `J` / `K` | Step Forward / Backward Through Live Threat Dossiers |
-| `Space` | Center Globe on Next Active Threat Blip |
-| `Esc` | Clear Active Dossier or Dismiss Open Modal |
-| `?` | Display Keybindings Reference Guide |
+| `A` | Focus or launch "Am I Affected?" domain exposure scanner |
+| `B` | Open Live Threat Radar (cartel claims, CISA alerts, breaking wires) |
+| `X` / `G` | Open Global Cyber Threat Matrix, Country Leaderboard & Live IoCs |
+| `R` | Launch Target Recon passive OSINT scanner |
+| `W` | Launch WarGames cascading disaster simulator |
+| `Y` | Toggle 24-hour time-travel attack replay |
+| `T` | Toggle Live Combat Intercept Telemetry drawer |
+| `O` | Toggle orbital surveillance constellation layer |
+| `S` | Toggle subsea fiber optic cables & packet telemetry |
+| `D` | Toggle live astronomical solar day/night terminator |
+| `P` / `C` | Toggle Cinematic Auto-Patrol camera |
+| `V` | Watch Master Demo Briefing Video |
+| `M` | Toggle procedural DEFCON audio engine |
+| `J` / `K` / `Space` | Step forward or backward through live incident dossiers |
+| `+` / `-` / `0` / `3` | Zoom globe, reset North alignment, toggle 3D pitch |
+| `/` or `Cmd/Ctrl+K` | Focus Omnibox search (incidents, CVEs, actors, domains, C2 IPs) |
+| `Esc` | Dismiss active dossier, C2 inspector, satellite lock, or modal |
+| `?` | Display Keyboard Shortcuts reference |
 
 ---
 
@@ -79,15 +98,16 @@ Every breach, every threat actor, and every critical vulnerability, playing out 
 
 ---
 
-## Legal, Rights & Security Protections
+## Security & Privacy Hardening
 
-Titan Cyber Command is built strictly for defensive cybersecurity education and research:
-
-- [Security Policy & Safe Harbor](SECURITY.md): Responsible vulnerability disclosure guidelines, researcher legal safe-harbor, and reporting channels.
-- [Terms of Service & Safe Harbor](https://titan-cybercommand.vercel.app/terms): Defensive research purpose, CFAA compliance, Fair Use (17 U.S.C. § 107), non-affiliation, and limitation of liability ([source](src/app/terms/page.tsx)).
-- [Privacy Policy](https://titan-cybercommand.vercel.app/privacy): Zero-log policy for target lookups, client-side only preference caching, and ethical OSINT compliance ([source](src/app/privacy/page.tsx)).
-- [Threat Intelligence Disclaimer](DISCLAIMER.md): Explicit distinction between verified disclosures and unverified dark-web claims.
-- [Legal Framework](LEGAL.md): Defensive scope, regulatory alignment, and third-party registry notices.
+- **Strict Security Headers**: Enforced `Content-Security-Policy` (`object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'`), `Strict-Transport-Security` (2-year preload), `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, and `Clear-Site-Data` on session logout.
+- **Bounded & Rate-Limited Endpoints**: Every mutable and lookup API route validates strict Zod schemas with bounded body reads, rejects internal/reserved hostnames in passive recon, restricts favicon proxying to bounded raster images (no SVG vectors), and enforces distributed Upstash Redis rate limits failing closed in production.
+- **Legal & Governance**:
+  - [Security Policy & Safe Harbor](SECURITY.md)
+  - [Terms of Service & Safe Harbor](https://titan-cybercommand.vercel.app/terms) ([source](src/app/terms/page.tsx))
+  - [Privacy Policy](https://titan-cybercommand.vercel.app/privacy) ([source](src/app/privacy/page.tsx))
+  - [Threat Intelligence Disclaimer](DISCLAIMER.md)
+  - [Legal Framework](LEGAL.md)
 
 ---
 
@@ -97,13 +117,14 @@ Requires Node 20+ and pnpm.
 
 ```bash
 pnpm install
-cp .env.example .env.local   # fill in what you have
+cp .env.example .env.local   # fill in any optional keys you want to use
 pnpm dev
 ```
 
 Open `http://localhost:3000`.
 
 To build for production:
+
 ```bash
 pnpm build
 pnpm start
@@ -111,7 +132,7 @@ pnpm start
 
 ---
 
-## Quality & Development Verification
+## Quality & Verification
 
 ```bash
 pnpm exec tsc --noEmit
@@ -121,9 +142,11 @@ pnpm exec vitest run
 
 ---
 
-## Acknowledgement & Inspiration
+## Acknowledgement & Support
 
-Titan Cyber Command was built upon the design foundation and initial data pipeline architecture of [yorkeccak/globalhackmap](https://github.com/yorkeccak/globalhackmap), completely re-engineered, modernized, and expanded with real-time ballistic particle physics, procedural audio, physical subsea infrastructure, interactive disaster simulation, in-app video recording, and target reconnaissance.
+Titan Cyber Command was built upon the design foundation and initial data pipeline architecture of [yorkeccak/globalhackmap](https://github.com/yorkeccak/globalhackmap), extensively re-engineered and expanded with real-time ballistic trajectories, astronomical solar terminator rendering, live botnet C2 tracking and Suricata/STIX 2.1 exports, SANS ISC and OpenPhish sensor telemetry, orbital surveillance, physical subsea infrastructure, interactive disaster simulation, and passive target reconnaissance.
+
+If you find this open-source project valuable, you can support ongoing development via the [Tip Jar](https://saadkhalidhere.gumroad.com/l/tipjar).
 
 ---
 

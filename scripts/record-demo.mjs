@@ -3,11 +3,12 @@ import path from "path";
 import { execSync } from "child_process";
 import puppeteer from "puppeteer-core";
 
-const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const CHROME_PATH = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const FFMPEG_PATH = process.env.FFMPEG_PATH || "ffmpeg";
 const FRAMES_DIR = path.resolve("./temp-frames");
 const OUT_DIR = path.resolve("./docs");
 const PUBLIC_DOCS = path.resolve("./public/docs");
-const TARGET_URL = process.env.DEMO_URL || "http://localhost:3004/?demo=1";
+const TARGET_URL = process.env.DEMO_URL || "http://localhost:3000/?demo=1";
 
 async function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -295,26 +296,26 @@ async function record() {
 
   // 1. Generate video stream (H.264 High Profile, faststart)
   execSync(
-    `ffmpeg -y -framerate 16 -i "${FRAMES_DIR}/frame_%05d.png" -c:v libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 19 -movflags +faststart "${rawMp4}"`,
+    `"${FFMPEG_PATH}" -y -framerate 16 -i "${FRAMES_DIR}/frame_%05d.png" -c:v libx264 -profile:v high -level:v 4.2 -pix_fmt yuv420p -crf 19 -movflags +faststart "${rawMp4}"`,
     { stdio: "inherit" }
   );
 
   // 2. Synthesize tactical cyber audio drone track and mix into final MP4
   execSync(
-    `ffmpeg -y -i "${rawMp4}" -f lavfi -i "sine=frequency=55:duration=${durationSec}" -filter_complex "[1:a]volume=0.18,lowpass=f=120[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 128k "${mp4Path}"`,
+    `"${FFMPEG_PATH}" -y -i "${rawMp4}" -f lavfi -i "sine=frequency=55:duration=${durationSec}" -filter_complex "[1:a]volume=0.18,lowpass=f=120[a]" -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 128k "${mp4Path}"`,
     { stdio: "inherit" }
   );
   if (fs.existsSync(rawMp4)) fs.unlinkSync(rawMp4);
 
   // 3. Generate WebM (VP9)
   execSync(
-    `ffmpeg -y -framerate 16 -i "${FRAMES_DIR}/frame_%05d.png" -c:v libvpx-vp9 -b:v 0 -crf 28 "${webmPath}"`,
+    `"${FFMPEG_PATH}" -y -framerate 16 -i "${FRAMES_DIR}/frame_%05d.png" -c:v libvpx-vp9 -b:v 0 -crf 28 "${webmPath}"`,
     { stdio: "inherit" }
   );
 
   // 4. Generate high-quality optimized GIF for GitHub README preview
   execSync(
-    `ffmpeg -y -i "${mp4Path}" -vf "fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer" "${gifPath}"`,
+    `"${FFMPEG_PATH}" -y -i "${mp4Path}" -vf "fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer" "${gifPath}"`,
     { stdio: "inherit" }
   );
 

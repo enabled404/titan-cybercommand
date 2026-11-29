@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import http from "node:http";
 
-const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-const PORT = 9222;
-const TARGET_URL = "https://titan-cybercommand.vercel.app";
+const CHROME_PATH = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const PORT = Number(process.env.CHROME_DEBUG_PORT || 9222);
+const TARGET_URL = process.env.TARGET_URL || "https://titan-cybercommand.vercel.app";
 
 async function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
