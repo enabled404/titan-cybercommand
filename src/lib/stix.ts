@@ -38,7 +38,7 @@ function randomUuid(): string {
 }
 
 export function buildStix21Bundle(incident: Incident, timestamp = new Date().toISOString()) {
-  const cleanDomain = incident.domain?.replace(/['\\]/g, "").trim().toLowerCase() || "";
+  const cleanDomain = incident.domain?.trim().toLowerCase().replace(/[^a-z0-9.-]/g, "") || "";
   const uniqueCves = Array.from(new Set(incident.cves.map((c) => c.trim().toUpperCase()).filter(Boolean)));
   return {
     type: "bundle",
@@ -127,6 +127,16 @@ function clampPort(raw: unknown): number {
   return Number.isInteger(n) && n >= 1 && n <= 65535 ? n : 443;
 }
 
+const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const IPV6_RE = /^(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}$/i;
+
+function sanitizeIpLiteral(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (IPV4_RE.test(trimmed)) return trimmed;
+  if (trimmed.includes(":") && IPV6_RE.test(trimmed) && !/::.*::/.test(trimmed)) return trimmed.toLowerCase();
+  return null;
+}
+
 function ipPatternFor(safeIp: string, port?: number): string {
   const addrType = safeIp.includes(":") ? "ipv6-addr" : "ipv4-addr";
   if (port !== undefined) {
@@ -141,7 +151,7 @@ function ipPatternFor(safeIp: string, port?: number): string {
 export function buildC2Stix21Bundle(node: BotnetC2Node, timestamp = new Date().toISOString()) {
   const ts = toStixTimestamp(timestamp, new Date().toISOString());
   const validFrom = toStixTimestamp(node.lastSeen, ts);
-  const safeIp = node.ip.replace(/[^0-9a-fA-F:.]/g, "");
+  const safeIp = sanitizeIpLiteral(node.ip) ?? "";
   const port = clampPort(node.port);
   const indicatorId = `indicator--${deterministicStixUuid("c2-indicator", `${safeIp}:${port}`)}`;
   const infraId = `infrastructure--${deterministicStixUuid("c2-infra", node.id)}`;
@@ -227,7 +237,8 @@ export function buildMatrixStix21Bundle(snapshot: Snapshot, timestamp = snapshot
   const c2Objects = (snapshot.botnetC2s ?? [])
     .slice(0, 15)
     .map((node) => {
-      const safeIp = node.ip.replace(/[^0-9a-fA-F:.]/g, "");
+      const safeIp = sanitizeIpLiteral(node.ip);
+      if (!safeIp) return null;
       const port = clampPort(node.port);
       const id = `indicator--${deterministicStixUuid("matrix-c2", `${safeIp}:${port}`)}`;
       if (seenIds.has(id)) return null;
@@ -250,7 +261,8 @@ export function buildMatrixStix21Bundle(snapshot: Snapshot, timestamp = snapshot
   const dshieldObjects = (snapshot.telemetry?.dshieldTopIps ?? [])
     .slice(0, 10)
     .map((entry) => {
-      const safeIp = entry.ip.replace(/[^0-9a-fA-F:.]/g, "");
+      const safeIp = sanitizeIpLiteral(entry.ip);
+      if (!safeIp) return null;
       const id = `indicator--${deterministicStixUuid("matrix-dshield", safeIp)}`;
       if (seenIds.has(id)) return null;
       seenIds.add(id);

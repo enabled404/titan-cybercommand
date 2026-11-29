@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { readBoundedBody } from "@/lib/http/body";
+import { isAllowedOrigin } from "@/lib/http/origin";
 
 const TrackSchema = z.object({
   event: z.enum(["fix_click", "check_run", "share", "cinema"]),
@@ -11,6 +12,9 @@ const TrackSchema = z.object({
 
 /** Minimal, anonymous product events (no cookies, no IPs stored). Bounded and strictly validated. */
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ ok: false }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const bytes = await readBoundedBody(request, 4_096).catch(() => null);
   if (!bytes) return NextResponse.json({ ok: false }, { status: 413 });
   let json: unknown;

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { isIP } from "node:net";
 import { cacheLife } from "next/cache";
 
 import seedC2Nodes from "@/data/seed-c2-nodes.json";
@@ -179,33 +180,34 @@ export async function getBotnetC2sFetched(): Promise<Fetched<BotnetC2Node[]>> {
           for (const item of parsed.slice(0, 60)) {
             if (nodes.length >= 45) break;
             const r = item.result;
-            if (!r?.ip) continue;
+            const ip = typeof r?.ip === "string" ? r.ip.trim() : "";
+            if (!ip || isIP(ip) === 0) continue;
 
-            const existing = seedMap.get(r.ip);
-            const rawPort = parseOptionalInt(r.Port);
+            const existing = seedMap.get(ip);
+            const rawPort = parseOptionalInt(r?.Port);
             const port = rawPort && rawPort >= 1 && rawPort <= 65535 ? rawPort : 443;
-            const id = `c2-cs-${r.ip.replace(/\./g, "-")}-${port}`;
+            const id = `c2-cs-${ip.replace(/[^0-9a-fA-F]+/g, "-")}-${port}`;
             if (seenIds.has(id)) continue;
             seenIds.add(id);
 
-            const sleepTime = parseOptionalInt(r.SleepTime) ?? existing?.sleepTime;
-            const jitter = parseOptionalInt(r.Jitter) ?? existing?.jitter;
-            const asnRaw = Array.isArray(r.ASN) ? r.ASN[0] : r.ASN;
-            const cleanUri = typeof r.HttpPostUri === "string" && r.HttpPostUri.trim() && r.HttpPostUri.trim().toLowerCase() !== "not found"
+            const sleepTime = parseOptionalInt(r?.SleepTime) ?? existing?.sleepTime;
+            const jitter = parseOptionalInt(r?.Jitter) ?? existing?.jitter;
+            const asnRaw = Array.isArray(r?.ASN) ? r.ASN[0] : r?.ASN;
+            const cleanUri = typeof r?.HttpPostUri === "string" && r.HttpPostUri.trim() && r.HttpPostUri.trim().toLowerCase() !== "not found"
               ? r.HttpPostUri.trim()
               : existing?.uriPath;
 
             const inferred = existing?.country || inferCountryFromAsn(asnRaw);
             const country = inferred || "XX";
             const point = inferred ? countryPoint(inferred) : undefined;
-            const offset = existing ? { dLat: 0, dLon: 0 } : deterministicJitter(r.ip);
+            const offset = existing ? { dLat: 0, dLon: 0 } : deterministicJitter(ip);
 
             nodes.push({
               id,
-              ip: r.ip,
+              ip,
               port,
               framework: "Cobalt Strike Beacon",
-              beaconType: r.BeaconType || existing?.beaconType || "HTTPS",
+              beaconType: r?.BeaconType || existing?.beaconType || "HTTPS",
               asn: existing?.asn || asnRaw || "Unattributed Autonomous System",
               country,
               city: existing?.city || (inferred ? "Transit Node" : "Unattributed"),
@@ -213,7 +215,7 @@ export async function getBotnetC2sFetched(): Promise<Fetched<BotnetC2Node[]>> {
               lon: existing?.lon !== undefined ? existing.lon : point ? Math.max(-179, Math.min(179, point.lon + offset.dLon)) : 0,
               sleepTime,
               jitter,
-              lastSeen: normalizeUtcTimestamp(r.LastSeen, nowIso),
+              lastSeen: normalizeUtcTimestamp(r?.LastSeen, nowIso),
               status: "active",
               uriPath: cleanUri,
             });
@@ -233,19 +235,20 @@ export async function getBotnetC2sFetched(): Promise<Fetched<BotnetC2Node[]>> {
         if (feodoRes.ok) {
           const list = (await feodoRes.json()) as FeodoRaw[];
           for (const item of list.slice(0, 20)) {
-            if (!item?.ip_address) continue;
+            const ip = typeof item?.ip_address === "string" ? item.ip_address.trim() : "";
+            if (!ip || isIP(ip) === 0) continue;
             const port = item.port >= 1 && item.port <= 65535 ? Math.round(item.port) : 443;
-            const id = `c2-feodo-${item.ip_address.replace(/\./g, "-")}-${port}`;
+            const id = `c2-feodo-${ip.replace(/[^0-9a-fA-F]+/g, "-")}-${port}`;
             if (seenIds.has(id)) continue;
             const inferred = item.country || inferCountryFromAsn(item.as_name);
             const point = inferred ? countryPoint(inferred) : undefined;
             if (!point || !inferred) continue;
             seenIds.add(id);
-            const offset = deterministicJitter(item.ip_address);
+            const offset = deterministicJitter(ip);
 
             nodes.push({
               id,
-              ip: item.ip_address,
+              ip,
               port,
               framework: item.malware || "Feodo Botnet C2",
               beaconType: "TCP / HTTPS",

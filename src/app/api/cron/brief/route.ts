@@ -5,7 +5,9 @@ import { startBrief } from "@/lib/sources/context";
 
 /** Starts the daily DeepResearch situation report. */
 export async function GET(request: Request) {
-  if (!isAuthorizedCron(request)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!isAuthorizedCron(request)) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+  }
   const taskId = await startBrief();
-  return NextResponse.json({ started: Boolean(taskId), taskId });
+  return NextResponse.json({ started: Boolean(taskId), taskId }, { headers: { "Cache-Control": "no-store" } });
 }

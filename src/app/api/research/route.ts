@@ -4,6 +4,7 @@ import { z } from "zod";
 import { ValyuProxyError, callAsUser, getAccessToken } from "@/lib/auth/server";
 import { countryName } from "@/lib/geo";
 import { readBoundedBody } from "@/lib/http/body";
+import { isAllowedOrigin } from "@/lib/http/origin";
 import { reserveSharedWork } from "@/lib/http/paid-budget";
 import { findIncident, findVuln } from "@/lib/lookup";
 import { ACCOUNTS } from "@/lib/mode";
@@ -38,6 +39,9 @@ async function startOnDeploymentKey(query: string, metadata: Record<string, stri
 
 /** Start a DeepResearch task: on the signed-in user's Valyu credits, or self-hosted on the deployment's key. */
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: "Origin not allowed" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const token = ACCOUNTS ? await getAccessToken() : null;
   if (ACCOUNTS && !token) return NextResponse.json({ error: "Sign in with Valyu to run research on your own credits.", needsAuth: true }, { status: 401 });
 

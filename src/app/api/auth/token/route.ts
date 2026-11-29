@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { exchangeCode, getUserInfo, setSession } from "@/lib/auth/server";
 import { readBoundedBody } from "@/lib/http/body";
+import { isAllowedOrigin } from "@/lib/http/origin";
 
 const TokenSchema = z.object({
   code: z.string().min(1).max(2048),
@@ -10,6 +11,9 @@ const TokenSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: "Origin not allowed" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const bytes = await readBoundedBody(request, 8_192).catch(() => null);
   if (!bytes) return NextResponse.json({ error: "Request too large" }, { status: 413 });
   let json: unknown;
