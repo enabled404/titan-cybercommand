@@ -3,7 +3,7 @@ import http from "node:http";
 
 const CHROME_PATH = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PORT = Number(process.env.CHROME_DEBUG_PORT || 9222);
-const TARGET_URL = process.env.TARGET_URL || "https://titan-cybercommand.vercel.app";
+const TARGET_URL = (process.env.TARGET_URL || "https://titan-cybercommand.vercel.app").replace(/\/+$/, "");
 
 async function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -23,6 +23,36 @@ async function fetchJson(url) {
       });
     }).on("error", reject);
   });
+}
+
+async function verifyHttpHeadersAndSnapshot() {
+  const homeRes = await fetch(`${TARGET_URL}/`, { signal: AbortSignal.timeout(15000) });
+  if (!homeRes.ok) throw new Error(`GET / returned HTTP ${homeRes.status}`);
+  const requiredHeaders = [
+    "content-security-policy",
+    "strict-transport-security",
+    "cross-origin-opener-policy",
+    "cross-origin-resource-policy",
+    "x-content-type-options",
+    "x-frame-options",
+  ];
+  for (const key of requiredHeaders) {
+    if (!homeRes.headers.get(key)) {
+      throw new Error(`Missing required security header on /: ${key}`);
+    }
+  }
+  console.log("SECURITY HEADERS VERIFIED:", requiredHeaders.join(", "));
+
+  const snapRes = await fetch(`${TARGET_URL}/api/snapshot`, { signal: AbortSignal.timeout(15000) });
+  if (!snapRes.ok) throw new Error(`GET /api/snapshot returned HTTP ${snapRes.status}`);
+  if (snapRes.headers.get("cross-origin-resource-policy") !== "cross-origin") {
+    throw new Error(`Expected CORP cross-origin on /api/snapshot, got ${snapRes.headers.get("cross-origin-resource-policy")}`);
+  }
+  const snapshot = await snapRes.json();
+  const liveIncidentId = snapshot?.incidents?.[0]?.id;
+  if (!liveIncidentId) throw new Error("Snapshot returned no live incidents");
+  console.log(`SNAPSHOT LIVE: ${snapshot.incidents.length} incidents, ${snapshot.botnetC2s?.length ?? 0} C2 nodes (sample: ${liveIncidentId})`);
+  return { liveIncidentId };
 }
 
 class CdpSession {
@@ -86,8 +116,9 @@ class CdpSession {
 
 async function run() {
   console.log("=== TITAN CYBER COMMAND LIVE VERIFICATION ===");
-  console.log(`Starting headless Chrome on port ${PORT}...`);
+  const { liveIncidentId } = await verifyHttpHeadersAndSnapshot();
 
+  console.log(`Starting headless Chrome on port ${PORT}...`);
   const chromeProc = spawn(
     CHROME_PATH,
     [
@@ -131,13 +162,13 @@ async function run() {
     await cdp.send("Runtime.enable");
     await cdp.send("Console.enable");
 
-    const consoleLogs = [];
-    cdp.on("Console.messageAdded", (p) => {
-      consoleLogs.push(`[${p.message.level}] ${p.message.text}`);
+    const runtimeErrors = [];
+    cdp.on("Runtime.exceptionThrown", (p) => {
+      runtimeErrors.push(p.exceptionDetails?.text || "Uncaught exception");
     });
 
-    console.log(`Navigating to ${TARGET_URL}...`);
-    await cdp.send("Page.navigate", { url: TARGET_URL });
+    console.log(`Navigating to ${TARGET_URL}/?demo=1...`);
+    await cdp.send("Page.navigate", { url: `${TARGET_URL}/?demo=1` });
 
     // Wait for full hydration & idle map initialization
     await wait(5000);
@@ -147,32 +178,101 @@ async function run() {
 
     const canvasCount = await cdp.eval("document.querySelectorAll('canvas').length");
     console.log(`RENDER CANVASES FOUND: ${canvasCount}`);
+    if (canvasCount < 1) throw new Error("Expected at least 1 WebGL/2D canvas");
 
-    // Verify Main Elements
-    const elements = await cdp.eval(`({
-      topBar: !!document.querySelector('header, nav, [class*="top-bar"], [class*="SiteBar"]'),
-      omnibox: !!document.querySelector('#main-omnibox-input, input[placeholder*="Search"]'),
-      sidebar: !!document.querySelector('[aria-label="Story"], aside, [class*="sidebar"]'),
-      cveTicker: !!document.querySelector('[class*="ticker"], [class*="cve"]'),
-      combatTelemetryPill: !!document.evaluate("//button[contains(., 'COMBAT TELEMETRY')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue,
-    })`);
+    // Verify Main Elements & Zero Header Overflow
+    const elements = await cdp.eval(`(() => {
+      const header = document.querySelector('header');
+      return {
+        topBar: !!header,
+        headerOverflowPx: header ? Math.max(0, header.scrollWidth - header.clientWidth) : -1,
+        omnibox: !!document.querySelector('#main-omnibox-input, input[placeholder*="Search"]'),
+        sidebar: !!document.querySelector('#map-sidebar, [aria-label="Story"], aside'),
+        theaterBar: !!document.querySelector('nav[aria-label="Global theater camera presets"]'),
+        solarLayer: !!window.__map?.getLayer('solar-terminator-line'),
+        combatTelemetryPill: !!document.evaluate("//button[contains(., 'COMBAT TELEMETRY')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue,
+      };
+    })()`);
     console.log("CRITICAL HUD COMPONENTS:", JSON.stringify(elements, null, 2));
+    if (elements.headerOverflowPx > 1) {
+      throw new Error(`Header overflows horizontally by ${elements.headerOverflowPx}px at 1440px`);
+    }
+    if (!elements.theaterBar || !elements.solarLayer) {
+      throw new Error("Expected TheaterBar and astronomical solar terminator layer on globe");
+    }
+
+    // Test Solar Terminator toggle ('d')
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "d", code: "KeyD" });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "d", code: "KeyD" });
+    await wait(300);
+    const solarOff = await cdp.eval("window.__map?.getLayoutProperty('solar-terminator-line', 'visibility')");
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "d", code: "KeyD" });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "d", code: "KeyD" });
+    await wait(300);
+    const solarOn = await cdp.eval("window.__map?.getLayoutProperty('solar-terminator-line', 'visibility')");
+    console.log(`SOLAR TERMINATOR TOGGLE: off=${solarOff}, on=${solarOn}`);
+    if (solarOff !== "none" || solarOn !== "visible") {
+      throw new Error(`Solar terminator toggle failed: off=${solarOff}, on=${solarOn}`);
+    }
 
     // Test Hotkey 't' (Combat Telemetry Feed)
     console.log("Testing Hotkey 't' (Combat Telemetry)...");
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT" });
     await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT" });
-    await wait(800);
+    await wait(600);
 
     const combatTerminalOpen = await cdp.eval(`
       !!document.evaluate("//span[contains(., 'Live Combat Intercept Feed')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
     `);
     console.log(`COMBAT TELEMETRY DRAWER OPEN: ${combatTerminalOpen}`);
+    if (!combatTerminalOpen) throw new Error("Combat Telemetry drawer failed to open");
 
-    // Close combat drawer with 't' again
     await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "t", code: "KeyT" });
     await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "t", code: "KeyT" });
+    await wait(400);
+
+    // Test Threat Matrix ('x') and C2 Beacon Inspector flow
+    console.log("Testing Global Cyber Threat Matrix ('x') & C2 Inspector...");
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "x", code: "KeyX" });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "x", code: "KeyX" });
     await wait(600);
+
+    const matrixStats = await cdp.eval(`(() => {
+      const dlg = document.querySelector('dialog[open]');
+      if (!dlg) return null;
+      const tabs = Array.from(dlg.querySelectorAll('[role="tab"]'));
+      const c2Tab = tabs.find((t) => (t.textContent || '').includes('C2 Nodes'));
+      c2Tab?.click();
+      return { title: dlg.querySelector('h2')?.textContent?.trim(), tabCount: tabs.length };
+    })()`);
+    console.log("THREAT MATRIX:", JSON.stringify(matrixStats));
+    if (!matrixStats || matrixStats.tabCount < 5) {
+      throw new Error(`Expected 5 Threat Matrix tabs, got ${JSON.stringify(matrixStats)}`);
+    }
+    await wait(400);
+
+    const c2Opened = await cdp.eval(`(() => {
+      const dlg = document.querySelector('dialog[open]');
+      const inspectBtn = Array.from(dlg?.querySelectorAll('button') || []).find((b) => (b.textContent || '').includes('INSPECT'));
+      inspectBtn?.click();
+      return !!inspectBtn;
+    })()`);
+    await wait(600);
+    const c2Inspector = await cdp.eval(`(() => {
+      const aside = document.querySelector('aside[aria-label^="C2 beacon"]');
+      return {
+        opened: !!aside,
+        hasSuricata: !!aside?.textContent?.includes('alert tcp $HOME_NET'),
+        hasStix: !!aside?.textContent?.includes('STIX 2.1'),
+      };
+    })()`);
+    console.log("C2 BEACON INSPECTOR:", JSON.stringify({ clicked: c2Opened, ...c2Inspector }));
+    if (!c2Inspector.opened || !c2Inspector.hasSuricata || !c2Inspector.hasStix) {
+      throw new Error("C2 Beacon Inspector missing Suricata or STIX 2.1 export");
+    }
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+    await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
+    await wait(400);
 
     // Test WarGames Button in Top Bar
     console.log("Opening WarGames via top bar button...");
@@ -181,20 +281,20 @@ async function run() {
         document.evaluate("//button[contains(., 'WARGAMES')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
       if (btn) btn.click();
     })()`);
-    await wait(800);
+    await wait(600);
 
     const wargamesModalOpen = await cdp.eval(`
       !!document.querySelector('#wargames-modal-title') ||
       !!document.evaluate("//h2[contains(., 'WarGames')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
     `);
     console.log(`WARGAMES MODAL OPEN: ${wargamesModalOpen}`);
+    if (!wargamesModalOpen) throw new Error("WarGames modal failed to open");
 
-    // Close WarGames dialog via its close button
     await cdp.eval(`(() => {
       const closeBtn = document.querySelector('dialog[open] button[aria-label*="Close"], dialog[open] button[title*="Close"]');
       if (closeBtn) closeBtn.click();
     })()`);
-    await wait(600);
+    await wait(400);
 
     // Test Recon Scanner Button in Top Bar
     console.log("Opening Recon Scanner via top bar button...");
@@ -203,34 +303,38 @@ async function run() {
         document.evaluate("//button[contains(., 'RECON')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
       if (btn) btn.click();
     })()`);
-    await wait(800);
+    await wait(600);
 
     const reconModalOpen = await cdp.eval(`
       !!document.querySelector('#recon-modal-title') ||
       !!document.evaluate("//h2[contains(., 'Recon')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
     `);
     console.log(`RECON SCANNER MODAL OPEN: ${reconModalOpen}`);
+    if (!reconModalOpen) throw new Error("Target Recon modal failed to open");
 
-    // Close Recon dialog via its close button
     await cdp.eval(`(() => {
       const closeBtn = document.querySelector('dialog[open] button[aria-label*="Close"], dialog[open] button[title*="Close"]');
       if (closeBtn) closeBtn.click();
     })()`);
-    await wait(600);
+    await wait(400);
 
     // Test Omnibox Focus and Input
     console.log("Testing Omnibox Focus and Search...");
     await cdp.eval(`document.querySelector('#main-omnibox-input')?.focus()`);
-    await wait(300);
-    await cdp.send("Input.insertText", { text: "Starbucks" });
-    await wait(500);
+    await wait(250);
+    await cdp.send("Input.insertText", { text: "1.1.1.1" });
+    await wait(350);
 
     const omniboxVal = await cdp.eval("document.querySelector('#main-omnibox-input')?.value");
-    console.log(`OMNIBOX SEARCH VALUE: "${omniboxVal}"`);
+    const hasVtIpRow = await cdp.eval(`
+      !!document.evaluate("//div[@id='omnibox-results']//button[contains(., 'VirusTotal')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
+    `);
+    console.log(`OMNIBOX SEARCH VALUE: "${omniboxVal}" (VT IP row: ${hasVtIpRow})`);
+    if (!hasVtIpRow) throw new Error("Expected VirusTotal OSINT row for public IPv4 in Omnibox");
 
-    // Verify Incident Dossier Navigation
-    console.log("Testing direct incident navigation to /incident/starbucks-2026-11...");
-    await cdp.send("Page.navigate", { url: `${TARGET_URL}/incident/starbucks-2026-11` });
+    // Verify Live Incident Dossier Navigation
+    console.log(`Testing direct incident navigation to /incident/${liveIncidentId}...`);
+    await cdp.send("Page.navigate", { url: `${TARGET_URL}/incident/${encodeURIComponent(liveIncidentId)}` });
     await wait(3500);
 
     const incidentTitle = await cdp.eval("document.title");
@@ -240,35 +344,21 @@ async function run() {
       !!document.evaluate("//button[contains(., 'STIX 2.1')]", document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
     `);
     console.log(`STIX 2.1 THREAT INTEL EXPORT PRESENT: ${hasStixExport}`);
-    if (!hasStixExport) throw new Error("STIX 2.1 Threat Intel export button missing on incident page!");
+    if (!hasStixExport) throw new Error("STIX 2.1 Threat Intel export button missing on live incident page!");
 
-    // Verify Brief page
-    console.log("Testing /brief route...");
-    await cdp.send("Page.navigate", { url: `${TARGET_URL}/brief` });
-    await wait(3000);
-    const briefTitle = await cdp.eval("document.title");
-    console.log(`BRIEF PAGE TITLE: "${briefTitle}"`);
+    // Verify Secondary Routes
+    for (const route of ["/brief", "/check", "/agents", "/cve"]) {
+      console.log(`Testing ${route} route...`);
+      await cdp.send("Page.navigate", { url: `${TARGET_URL}${route}` });
+      await wait(2500);
+      const routeTitle = await cdp.eval("document.title");
+      console.log(`${route.toUpperCase()} PAGE TITLE: "${routeTitle}"`);
+      if (!routeTitle) throw new Error(`Missing title on ${route}`);
+    }
 
-    // Verify Check page
-    console.log("Testing /check route...");
-    await cdp.send("Page.navigate", { url: `${TARGET_URL}/check` });
-    await wait(3000);
-    const checkTitle = await cdp.eval("document.title");
-    console.log(`CHECK PAGE TITLE: "${checkTitle}"`);
-
-    // Verify Agents page
-    console.log("Testing /agents route...");
-    await cdp.send("Page.navigate", { url: `${TARGET_URL}/agents` });
-    await wait(3000);
-    const agentsTitle = await cdp.eval("document.title");
-    console.log(`AGENTS PAGE TITLE: "${agentsTitle}"`);
-
-    // Verify CVE Directory page
-    console.log("Testing /cve route...");
-    await cdp.send("Page.navigate", { url: `${TARGET_URL}/cve` });
-    await wait(3000);
-    const cveTitle = await cdp.eval("document.title");
-    console.log(`CVE DIRECTORY PAGE TITLE: "${cveTitle}"`);
+    if (runtimeErrors.length > 0) {
+      throw new Error(`Uncaught runtime exceptions detected: ${runtimeErrors.join(" | ")}`);
+    }
 
     console.log("=== ALL TEST CHECKS PASSED: 100% PRODUCTION VERIFIED ===");
   } finally {

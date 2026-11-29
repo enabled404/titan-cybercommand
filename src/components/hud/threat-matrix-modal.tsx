@@ -274,7 +274,7 @@ export function ThreatMatrixModal({ open, onClose, snapshot }: ThreatMatrixModal
         {/* Tactical Key Metrics Ribbon */}
         <div className="grid shrink-0 grid-cols-2 gap-px border-b border-hairline bg-hairline sm:grid-cols-4 font-mono">
           <div className="bg-surface p-3.5">
-            <span className="text-[10px] uppercase tracking-wider text-ink-4">Active Breaches (24h)</span>
+            <span className="text-[10px] uppercase tracking-wider text-ink-4">Incidents Tracked (24h)</span>
             <div className="mt-1 flex items-baseline gap-2">
               <span className="text-xl font-bold text-red-400 tabular">{snapshot.stats.incidents24h}</span>
               <span className="text-[10.5px] text-ink-4 tabular">{hourlyVelocity}/hr cadence</span>
@@ -598,13 +598,25 @@ export function ThreatMatrixModal({ open, onClose, snapshot }: ThreatMatrixModal
                     <div>
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="size-2 rounded-full bg-fuchsia-400 motion-safe:animate-ping" />
+                          <span
+                            className={cn(
+                              "size-2 rounded-full",
+                              node.status === "active" ? "bg-fuchsia-400 motion-safe:animate-ping" : "bg-ink-4",
+                            )}
+                          />
                           <span className="font-bold text-ink tabular">{node.ip}</span>
                           <span className="rounded bg-fuchsia-950/60 px-1.5 py-0.5 text-[10px] text-fuchsia-300 tabular">
                             PORT {node.port}
                           </span>
                         </div>
-                        <span className="rounded bg-emerald-950/50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-400">
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-0.5 text-[9px] font-bold",
+                            node.status === "active"
+                              ? "bg-emerald-950/50 text-emerald-400"
+                              : "bg-white/[0.06] text-ink-3",
+                          )}
+                        >
                           {node.status.toUpperCase()}
                         </span>
                       </div>
@@ -614,11 +626,15 @@ export function ThreatMatrixModal({ open, onClose, snapshot }: ThreatMatrixModal
                           <span className="text-ink-4">Framework:</span> {node.framework}
                         </p>
                         <p className="truncate">
-                          <span className="text-ink-4">ASN:</span> {node.asn}
+                          <span className="text-ink-4">ASN:</span> {node.asn || "Unattributed Autonomous System"}
                         </p>
                         <p>
                           <span className="text-ink-4">Location:</span>{" "}
-                          {node.country === "XX" ? "Unattributed jurisdiction" : `${node.city}, ${countryName(node.country)} (${node.country})`}
+                          {node.country === "XX"
+                            ? "Unattributed jurisdiction"
+                            : node.city
+                              ? `${node.city}, ${countryName(node.country)} (${node.country})`
+                              : `${countryName(node.country)} (${node.country})`}
                         </p>
                         <p className="text-[10px] text-ink-4 tabular">
                           {node.sleepTime !== undefined ? `Sleep: ${node.sleepTime}ms | ` : ""}

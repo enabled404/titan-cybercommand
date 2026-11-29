@@ -92,17 +92,17 @@ export function TopBar({
   );
 
   return (
-    <header className="pointer-events-auto flex h-14 items-center justify-between gap-2 bg-space/90 px-3 backdrop-blur-md border-b border-white/[0.06] sm:gap-3 sm:px-4">
+    <header className="pointer-events-auto flex h-14 items-center justify-between gap-1.5 bg-space/90 px-2.5 backdrop-blur-md border-b border-white/[0.06] min-[360px]:gap-2 min-[360px]:px-3 sm:gap-3 sm:px-4">
       {/* Brand & Readiness Posture */}
       <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <Link
           href="/"
           onClick={() => soundEngine.playClick()}
-          className="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full py-1 pl-0.5 pr-1 transition-opacity hover:opacity-90"
+          className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-0.5 pr-1 transition-opacity hover:opacity-90 min-[360px]:gap-2"
           aria-label="Titan Cyber Command home"
         >
-          <BrandMark className="size-[20px] shrink-0 text-cyan-400" />
-          <span className="font-semicondensed text-[14px] font-bold tracking-tight text-ink sm:text-[16px] xl:text-[17px]">
+          <BrandMark className="size-[18px] shrink-0 text-cyan-400 min-[360px]:size-[20px]" />
+          <span className="font-semicondensed text-[13px] font-bold tracking-tight text-ink min-[360px]:text-[14px] sm:text-[16px] xl:text-[17px]">
             Titan <span className="text-cyan-400">Cyber Command</span>
           </span>
         </Link>
@@ -111,18 +111,18 @@ export function TopBar({
         </div>
       </div>
 
-      {/* Center: Live CVE Ticker (Only at ultra-wide viewports where it has breathing room) */}
+      {/* Center: Live CVE Ticker (Only at wide desktop viewports where it has real breathing room) */}
       {ticker ? (
-        <div className="hidden min-w-0 max-w-[260px] flex-1 2xl:block">
+        <div className="hidden min-w-0 max-w-[260px] flex-1 min-[1760px]:block">
           {ticker}
         </div>
       ) : null}
 
       {/* Right: Tactical Command Operations & Navigation */}
       <div className="flex shrink-0 items-center gap-1.5">
-        {/* Tactical Operations Segmented Dock (only on interactive Situation Room) */}
+        {/* Tactical Operations Segmented Dock (only on interactive Situation Room at >= 1440px) */}
         {hasTacticalOps && (
-          <div className="glass-pill hidden items-center gap-0.5 rounded-full p-0.5 xl:flex">
+          <div className="glass-pill hidden items-center gap-0.5 rounded-full p-0.5 min-[1440px]:flex">
             {onOpenAmIAffected && (
               <button
                 type="button"
@@ -140,8 +140,8 @@ export function TopBar({
                 aria-label="Am I Affected? Domain Exposure Scanner"
               >
                 <ShieldCheck size={12} weight="bold" />
-                <span className="hidden 2xl:inline">AM I AFFECTED?</span>
-                <span className="2xl:hidden">EXPOSURE</span>
+                <span className="hidden min-[1680px]:inline">AM I AFFECTED?</span>
+                <span className="min-[1680px]:hidden">EXPOSURE</span>
               </button>
             )}
             {onOpenThreatRadar && (
@@ -280,9 +280,9 @@ export function TopBar({
           </div>
         )}
 
-        {/* Compact Quick Operations Dropdown (up to xl so brand & nav never crowd) */}
+        {/* Compact Quick Operations Dropdown (below 1440px so brand & nav never overflow) */}
         {hasTacticalOps && (
-          <div className="flex items-center xl:hidden">
+          <div className="flex items-center min-[1440px]:hidden">
             <Popover open={opsOpen} onOpenChange={setOpsOpen}>
               <PopoverTrigger
                 onClick={() => soundEngine.playClick()}
@@ -290,7 +290,7 @@ export function TopBar({
                 aria-label="Tactical Operations Menu"
               >
                 <Lightning size={13} weight="bold" />
-                <span>OPS</span>
+                <span className="hidden min-[360px]:inline">OPS</span>
               </PopoverTrigger>
               <PopoverContent
                 side="bottom"
@@ -466,7 +466,7 @@ export function TopBar({
             aria-label="Tip Jar"
           >
             <Heart size={12} weight="fill" className="text-amber-400" />
-            <span className="hidden 2xl:inline">TIP JAR</span>
+            <span className="hidden min-[1600px]:inline">TIP JAR</span>
           </a>
           <a
             href={REPO_URL}

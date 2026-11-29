@@ -78,7 +78,7 @@ export function C2InspectorPanel({ node, peers }: { node: BotnetC2Node; peers: B
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `titan-c2-${node.ip.replace(/\./g, "-")}.stix21.json`;
+    a.download = `titan-c2-${node.ip.replace(/[^0-9a-fA-F]+/g, "-")}.stix21.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success(`STIX 2.1 bundle exported for ${node.ip}`);

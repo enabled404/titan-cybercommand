@@ -33,7 +33,7 @@ export function DefconBadge({ stats, onOpenThreatMatrix }: { stats?: PostureStat
           <span className={cn("relative inline-flex size-2 rounded-full", posture.dotBg)} />
         </span>
         <span className={cn("whitespace-nowrap font-bold", posture.tone)}>{posture.pillLabel}</span>
-        <span className="hidden 2xl:inline whitespace-nowrap text-ink-4">| {posture.tag}</span>
+        <span className="hidden min-[1680px]:inline whitespace-nowrap text-ink-4">| {posture.tag}</span>
       </PopoverTrigger>
       <PopoverContent
         side="bottom"

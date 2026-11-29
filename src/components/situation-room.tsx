@@ -649,7 +649,7 @@ export function SituationRoom({ snapshot }: { snapshot: Snapshot }) {
       <ReplayDock incidents={baseFiltered} now={now} />
       {!cinema && <CombatFeedDrawer incidents={filtered} shiftUp={patchDockOpen && patchDockFits} shiftLeft={panelOpen} />}
 
-      {!cinema && !wargameSim?.active && (
+      {!cinema && !wargameSim?.active && (mobile || patchAvailableWidth >= 520) && (
         <div
           style={
             mobile

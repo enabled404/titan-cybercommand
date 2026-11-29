@@ -212,7 +212,7 @@ export const Omnibox = forwardRef<OmniboxHandle, OmniboxProps>(function Omnibox(
 
     out.push(...matchedActors, ...incidentHits, ...vulnHits, ...countryHits);
     // Products and vendors: the live lists hold the newest flaws; the check covers every exploited one.
-    if (looksLikeName && q.length >= 3) out.push({ kind: "check", key: "check", query: q });
+    if (looksLikeName && q.length >= 3 && !publicIp) out.push({ kind: "check", key: "check", query: q });
     if (cveMatch && !vulnHits.length)
       out.push({
         kind: "vuln",
@@ -478,7 +478,7 @@ function RowBody({ row }: { row: Row }) {
               </span>
             </span>
             <span className="block truncate text-[12px] text-ink-3">
-              {row.node.framework} · {row.node.country} {row.node.asn ? `· ${row.node.asn}` : ""}
+              {row.node.framework} · {row.node.country === "XX" ? "Unattributed" : row.node.country} {row.node.asn ? `· ${row.node.asn}` : ""}
             </span>
           </span>
         </>
