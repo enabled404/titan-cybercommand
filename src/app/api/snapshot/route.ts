@@ -7,7 +7,7 @@ export async function GET() {
   const snapshot = await getSnapshot();
   return NextResponse.json(snapshot, {
     headers: {
-      "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600",
+      "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=7200",
       // Public, read-only data: browser-based agents on other origins may read it too.
       "Access-Control-Allow-Origin": "*",
       "Cross-Origin-Resource-Policy": "cross-origin",

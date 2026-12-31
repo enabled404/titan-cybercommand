@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SiteBar } from "@/components/hud/latest-cves";
+import { TopBar } from "@/components/hud/top-bar";
 import { GithubIcon } from "@/components/icons/agents";
 import { AsciiImage } from "@/components/kit/ascii-image";
 import { SignInCta } from "@/components/pricing/sign-in-cta";
@@ -146,7 +146,7 @@ export default function PricingPage() {
         <div className="absolute inset-0 bg-gradient-to-r from-space via-space/85 to-space/10" />
       </div>
       <div className="relative z-10">
-        <SiteBar />
+        <TopBar />
       </div>
 
       <div className="relative z-10 mx-auto max-w-[1120px] px-5 pb-24 sm:px-8">

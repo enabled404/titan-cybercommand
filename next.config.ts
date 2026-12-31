@@ -52,10 +52,12 @@ const nextConfig: NextConfig = {
   // Links prefetch only the static shell, and unlisted dynamic routes serve their shell instantly.
   partialPrefetching: true,
   cacheLife: {
-    // The live situation picture: 30m revalidation keeps telemetry fresh while cutting Vercel Fast Origin Transfer.
-    snapshot: { stale: 15 * MINUTE, revalidate: 30 * MINUTE, expire: DAY },
+    // Override built-in 1-minute failure profile to 10 minutes so flaky upstreams never trigger 60s retry storms.
+    minutes: { stale: 5 * MINUTE, revalidate: 10 * MINUTE, expire: HOUR },
+    // The live situation picture: hourly revalidation keeps telemetry fresh while minimizing CPU, ISR writes, and origin transfer.
+    snapshot: { stale: 30 * MINUTE, revalidate: HOUR, expire: DAY },
     // Free public feeds (CISA, GitHub, IODA, RansomLook) and lists built from the snapshot.
-    feed: { stale: 30 * MINUTE, revalidate: HOUR, expire: DAY },
+    feed: { stale: HOUR, revalidate: 2 * HOUR, expire: DAY },
     // Per-CVE lookups and runbooks: NVD and OSV change slowly and rate-limit.
     lookup: { stale: 6 * HOUR, revalidate: DAY, expire: 7 * DAY },
     // Shared AI answers on the deployment's key.

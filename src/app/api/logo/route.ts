@@ -71,7 +71,8 @@ export async function GET(request: Request) {
   const domain = normalizeReconDomain(raw);
   if (!domain) return new NextResponse(null, { status: 400 });
   const upstream = `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${domain}&size=64`;
-  const res = await fetch(upstream, { next: { revalidate: 60 * 60 * 24 * 14 }, signal: AbortSignal.timeout(6000) }).catch(() => null);
+  // Edge CDN caches the response for 30 days immutable; skip Next.js Data Cache to avoid redundant ISR writes.
+  const res = await fetch(upstream, { cache: "no-store", signal: AbortSignal.timeout(6000) }).catch(() => null);
   if (!res || !res.ok) {
     // A transparent pixel rather than a 404 keeps consoles clean; the client swaps in a monogram.
     // Only a 404 means "no favicon"; a timeout or upstream error is cached briefly so it heals.

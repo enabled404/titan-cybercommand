@@ -170,6 +170,7 @@ export interface DotMapOptions {
 export function dotMapSvg(view: MapView, { markers = [], keepOut, focus, fadeRange = 150, dotRadius, responsive = false }: DotMapOptions = {}): string {
   const r = round(dotRadius ?? Math.max(1.4, view.scale * 2.5 * 0.25));
   const parts: string[] = [];
+  const basePath: string[] = [];
   for (const [lon, lat] of DOTS) {
     const [x, y] = project(view, lon, lat);
     if (x < -r || y < -r || x > view.width + r || y > view.height + r) continue;
@@ -179,7 +180,15 @@ export function dotMapSvg(view: MapView, { markers = [], keepOut, focus, fadeRan
       const t = Math.max(0, 1 - Math.hypot(x - focus.x, y - focus.y) / focus.radius);
       if (t > 0) fill = mix(DOT, DOT_LIT, t * t);
     }
-    parts.push(`<circle cx="${round(x)}" cy="${round(y)}" r="${r}" fill="${fill}"${opacity < 1 ? ` fill-opacity="${opacity.toFixed(2)}"` : ""}/>`);
+    if (responsive && fill === DOT && opacity === 1) {
+      // Collapse uniform base land dots into one SVG path (~5x smaller HTML/RSC payloads on page maps).
+      basePath.push(`M${Math.round(x)} ${Math.round(y)}h0`);
+    } else {
+      parts.push(`<circle cx="${round(x)}" cy="${round(y)}" r="${r}" fill="${fill}"${opacity < 1 ? ` fill-opacity="${opacity.toFixed(2)}"` : ""}/>`);
+    }
+  }
+  if (basePath.length) {
+    parts.unshift(`<path d="${basePath.join("")}" fill="none" stroke="${DOT}" stroke-width="${round(r * 2)}" stroke-linecap="round"/>`);
   }
   // Confirmed last, so the most certain events sit on top.
   const order: MarkKind[] = ["outage", "claimed", "disputed", "precautionary", "reported", "confirmed"];

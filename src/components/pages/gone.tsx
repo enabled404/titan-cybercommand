@@ -1,14 +1,15 @@
 import { ArrowRight, Newspaper } from "@phosphor-icons/react/ssr";
 import Link from "next/link";
 
-import { PageShell } from "@/components/pages/page-shell";
+import { TopBar } from "@/components/hud/top-bar";
+import { PageFrame } from "@/components/pages/page-frame";
 import { PRIMARY, SECONDARY } from "@/components/pages/styles";
 import { Eyebrow } from "@/components/pages/tile";
 
-/** A 404 that explains itself and gives the reader somewhere to go. */
+/** A 404 that explains itself and gives the reader somewhere to go without triggering snapshot ISR. */
 export function Gone({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <PageShell>
+    <PageFrame bar={<TopBar />}>
       <div className="mx-auto max-w-[600px] py-24 sm:py-32">
         <Eyebrow as="p">Not found</Eyebrow>
         <h1 className="mt-3 font-semicondensed text-[clamp(34px,5vw,48px)] font-bold leading-[1.02] tracking-[-0.02em] text-ink text-balance">{title}</h1>
@@ -22,6 +23,6 @@ export function Gone({ title, children }: { title: string; children: React.React
           </Link>
         </div>
       </div>
-    </PageShell>
+    </PageFrame>
   );
 }

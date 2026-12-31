@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteBar } from "@/components/hud/latest-cves";
+import { TopBar } from "@/components/hud/top-bar";
 import { ShieldCheck } from "@phosphor-icons/react/ssr";
 
 export const metadata: Metadata = {
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-full bg-space text-ink pb-20">
-      <SiteBar />
+      <TopBar />
       <main className="mx-auto max-w-3xl px-6 pt-12">
         <div className="flex items-center gap-3">
           <div className="flex size-10 items-center justify-center rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
