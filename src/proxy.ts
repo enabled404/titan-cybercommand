@@ -55,5 +55,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/cve/:path*", "/incident/:path*", "/country/:path*", "/fix/:path*", "/api/:path*"],
+  // Let Vercel Edge CDN serve cached read-only /api/logo, /api/snapshot, and /api/patch hits directly
+  // without invoking proxy middleware on every edge cache hit; /api/logo enforces rate limits on origin misses.
+  matcher: ["/cve/:path*", "/incident/:path*", "/country/:path*", "/fix/:path*", "/api/((?!logo|snapshot|patch).*)"],
 };

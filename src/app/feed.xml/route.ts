@@ -37,7 +37,7 @@ export async function GET() {
     <description>Every publicly reported breach, ransomware attack and leak-site claim, with an honest status: confirmed, reported, or only claimed by attackers.</description>
     <language>en</language>
     <lastBuildDate>${new Date(snapshot.generatedAt).toUTCString()}</lastBuildDate>
-    <ttl>10</ttl>
+    <ttl>30</ttl>
 ${items}
   </channel>
 </rss>
@@ -45,7 +45,7 @@ ${items}
   return new Response(body, {
     headers: {
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, s-maxage=600, stale-while-revalidate=1800",
+      "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600",
     },
   });
 }

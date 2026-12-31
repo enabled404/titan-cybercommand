@@ -52,14 +52,14 @@ const nextConfig: NextConfig = {
   // Links prefetch only the static shell, and unlisted dynamic routes serve their shell instantly.
   partialPrefetching: true,
   cacheLife: {
-    // The live situation picture.
-    snapshot: { stale: 5 * MINUTE, revalidate: 10 * MINUTE, expire: DAY },
+    // The live situation picture: 30m revalidation keeps telemetry fresh while cutting Vercel Fast Origin Transfer.
+    snapshot: { stale: 15 * MINUTE, revalidate: 30 * MINUTE, expire: DAY },
     // Free public feeds (CISA, GitHub, IODA, RansomLook) and lists built from the snapshot.
-    feed: { stale: 5 * MINUTE, revalidate: 15 * MINUTE, expire: DAY },
+    feed: { stale: 30 * MINUTE, revalidate: HOUR, expire: DAY },
     // Per-CVE lookups and runbooks: NVD and OSV change slowly and rate-limit.
-    lookup: { stale: HOUR, revalidate: 6 * HOUR, expire: 7 * DAY },
+    lookup: { stale: 6 * HOUR, revalidate: DAY, expire: 7 * DAY },
     // Shared AI answers on the deployment's key.
-    answer: { stale: HOUR, revalidate: 6 * HOUR, expire: DAY },
+    answer: { stale: 2 * HOUR, revalidate: 12 * HOUR, expire: DAY },
     // Paid or slow per-item work whose result does not change: extractions, explainers, finished research.
     paid: { stale: DAY, revalidate: 7 * DAY, expire: 30 * DAY },
   },
@@ -81,8 +81,7 @@ const nextConfig: NextConfig = {
     staticGenerationMinPagesPerWorker: 1000,
     staticGenerationMaxConcurrency: 4,
     staticGenerationRetryCount: 1,
-    // The stylesheet ships inside the HTML, so first paint does not wait on a second request.
-    inlineCss: true,
+    // Serve CSS via immutable static CDN chunks instead of inlining into every HTML/RSC origin response.
     // Production builds already tree-shake the icon barrel; this skips compiling all of it in dev.
     optimizePackageImports: ["@phosphor-icons/react"],
   },

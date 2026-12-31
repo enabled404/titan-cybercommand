@@ -290,7 +290,29 @@ export type ClientSnapshot = Pick<
 
 export function toClientSnapshot(snapshot: Snapshot): ClientSnapshot {
   const { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, telemetry, stats, feeds } = snapshot;
-  return { generatedAt, incidents, kev, trending, fresh, malware, outages, darkWebStats, cisaAdvisories, wireBulletins, botnetC2s, telemetry, stats, feeds };
+  // Compact verbose leak summaries and excess source lists for the home page HTML/RSC shell;
+  // full incident dossier routes (/incident/[id]) continue reading the complete uncapped snapshot.
+  const compactIncidents = incidents.map((incident) => ({
+    ...incident,
+    summary: incident.summary.length > 280 ? `${incident.summary.slice(0, 277).trimEnd()}...` : incident.summary,
+    sources: incident.sources.slice(0, 3),
+  }));
+  return {
+    generatedAt,
+    incidents: compactIncidents,
+    kev,
+    trending,
+    fresh,
+    malware,
+    outages,
+    darkWebStats,
+    cisaAdvisories,
+    wireBulletins,
+    botnetC2s,
+    telemetry,
+    stats,
+    feeds,
+  };
 }
 
 /** Full KEV catalogue for lookups (CVE pages, stack checks). */

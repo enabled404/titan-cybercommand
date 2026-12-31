@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { clientIp, limitResponse, takeLimits } from "@/lib/http/rate-limit";
 import { normalizeReconDomain } from "@/lib/recon";
 
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=", "base64");
@@ -53,6 +54,15 @@ async function readBoundedBytes(response: Response, limit: number): Promise<Uint
  * Restricted to raster formats only (no SVG script vectors) with bounded streaming payload size.
  */
 export async function GET(request: Request) {
+  const ip = clientIp(request);
+  const limited = limitResponse(
+    await takeLimits([
+      { key: `logo-burst:${ip}`, limit: 60, windowMs: 60_000 },
+      { key: `logo-hour:${ip}`, limit: 600, windowMs: 3_600_000 },
+    ]),
+  );
+  if (limited) return limited;
+
   const raw =
     new URL(request.url).searchParams
       .get("d")
