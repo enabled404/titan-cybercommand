@@ -70,6 +70,7 @@ export function PageFrame({ children, bar = <TopBar /> }: { children: React.Reac
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={false}
                 className="press flex h-7 items-center rounded-full px-2.5 text-[12.5px] text-ink-3 hover:bg-white/[0.05] hover:text-ink"
               >
                 {item.label}

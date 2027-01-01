@@ -306,7 +306,7 @@ async function CountryView({ iso }: { iso: string }) {
               <ul className="mt-1.5">
                 {others.map((other) => (
                   <li key={other.iso}>
-                    <Link href={`/country/${other.iso}`} className={cn(ROW, "group gap-2.5 py-1.5")}>
+                    <Link href={`/country/${other.iso}`} prefetch={false} className={cn(ROW, "group gap-2.5 py-1.5")}>
                       <span className="w-6 shrink-0 font-mono text-[10.5px] text-ink-4">{other.iso}</span>
                       <span className="min-w-0 flex-1 truncate text-[13px] text-ink-2 group-hover:text-ink">{countryLabel(other.iso)}</span>
                       <span aria-hidden className="h-[3px] w-14 shrink-0 overflow-hidden rounded-full bg-white/[0.06]">

@@ -544,4 +544,37 @@ describe("API Endpoint Hardening & Store State", () => {
     expect(matrixBundle.objects.some((o) => o.type === "indicator")).toBe(false);
     expect(matrixBundle.objects.some((o) => o.type === "identity")).toBe(true);
   });
+
+  it("blocks bulk AI/SEO scrapers on dynamic dossier routes in proxy while allowing browsers and search engines", async () => {
+    const { NextRequest } = await import("next/server");
+    const { proxy } = await import("@/proxy");
+
+    const blockedMeta = await proxy(
+      new NextRequest("http://localhost:3000/cve/CVE-2026-149358", {
+        headers: { "user-agent": "meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)" },
+      }),
+    );
+    expect(blockedMeta.status).toBe(403);
+
+    const blockedGpt = await proxy(
+      new NextRequest("http://localhost:3000/incident/lockton-2026-12", {
+        headers: { "user-agent": "Mozilla/5.0 AppleWebKit/537.36 (compatible; GPTBot/1.2)" },
+      }),
+    );
+    expect(blockedGpt.status).toBe(403);
+
+    const allowedBrowser = await proxy(
+      new NextRequest("http://localhost:3000/cve/CVE-2026-149358", {
+        headers: { "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130.0.0.0 Safari/537.36" },
+      }),
+    );
+    expect(allowedBrowser.status).toBe(200);
+
+    const allowedGoogle = await proxy(
+      new NextRequest("http://localhost:3000/country/US", {
+        headers: { "user-agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" },
+      }),
+    );
+    expect(allowedGoogle.status).toBe(200);
+  });
 });

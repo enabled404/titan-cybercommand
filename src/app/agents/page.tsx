@@ -207,7 +207,7 @@ export default async function AgentsPage() {
                         {exampleLabel ? <span className="min-w-0 truncate text-[13px] text-ink-3">{exampleLabel}</span> : null}
                       </p>
                     </div>
-                    <Link href={`/fix/${example.cve}`} className={TEXT_LINK}>
+                    <Link href={`/fix/${example.cve}`} prefetch={false} className={TEXT_LINK}>
                       Read the runbook <ArrowUpRight className="size-3.5" />
                     </Link>
                   </div>

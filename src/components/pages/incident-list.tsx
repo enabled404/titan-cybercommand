@@ -30,7 +30,7 @@ function Row({ incident, place, showDate }: { incident: Incident; place: "countr
   const where = place === "country" ? incident.country : incident.city;
   return (
     <li className="[contain-intrinsic-size:auto_56px] [content-visibility:auto]">
-      <Link href={`/incident/${incident.id}`} className={cn(ROW, "group -mx-3")}>
+      <Link href={`/incident/${incident.id}`} prefetch={false} className={cn(ROW, "group -mx-3")}>
         <OrgLogo name={incident.victim} domain={incident.domain} size={32} className="rounded-[9px]" />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-3">

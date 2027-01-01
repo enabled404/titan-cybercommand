@@ -53,7 +53,7 @@ function Row({ vuln, now }: { vuln: Vuln; now: number }) {
   const summary = vuln.name && vuln.name !== vuln.cve ? vuln.name : vuln.description.split(/(?<=\.)\s/)[0];
   return (
     <li className="border-t border-white/[0.06] first:border-t-0">
-      <Link href={`/cve/${vuln.cve}`} className="group flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.03] sm:px-5">
+      <Link href={`/cve/${vuln.cve}`} prefetch={false} className="group flex items-start gap-3.5 px-4 py-3.5 transition-colors hover:bg-white/[0.03] sm:px-5">
         <OrgLogo name={vuln.vendor || vuln.cve.slice(4)} domain={vendorDomain(vuln.vendor)} size={34} className="mt-0.5 rounded-[9px]" />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">

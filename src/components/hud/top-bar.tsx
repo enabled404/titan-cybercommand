@@ -32,6 +32,7 @@ function NavLinks({ pathname }: { pathname: string | null }) {
       <Link
         key={item.href}
         href={item.href}
+        prefetch={false}
         aria-label={item.href === "/check" ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         onClick={() => soundEngine.playClick()}

@@ -68,7 +68,7 @@ function Item({ item }: { item: DigestItem }) {
         {item.source || item.links.length ? (
           <div className="mt-3.5 flex flex-wrap items-center gap-1.5">
             {item.links.map((link) => (
-              <Link key={link.href} href={link.href} className={cn(CHIP, link.mono && "font-mono text-[11.5px] text-ink")}>
+              <Link key={link.href} href={link.href} prefetch={false} className={cn(CHIP, link.mono && "font-mono text-[11.5px] text-ink")}>
                 {link.label}
               </Link>
             ))}

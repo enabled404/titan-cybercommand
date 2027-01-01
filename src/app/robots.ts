@@ -2,23 +2,36 @@ import type { MetadataRoute } from "next";
 
 import { SITE_URL } from "@/lib/site";
 
-// High-volume training and SEO crawlers are kept on top-level summary pages (/, /brief, /agents, /llms.txt)
+// High-volume AI/training and SEO crawlers are kept on top-level summary pages (/, /brief, /agents, /llms.txt)
 // instead of bulk-spidering hundreds of dynamic dossier and OG image routes.
 const BULK_CRAWLERS = [
+  "meta-webindexer",
+  "meta-externalagent",
+  "meta-externalfetcher",
+  "FacebookBot",
   "GPTBot",
+  "OAI-SearchBot",
+  "ChatGPT-User",
   "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-User",
+  "PerplexityBot",
+  "Perplexity-User",
+  "Google-Extended",
+  "Applebot-Extended",
   "CCBot",
   "Amazonbot",
   "Bytespider",
   "PetalBot",
-  "Meta-ExternalAgent",
-  "Google-Extended",
-  "Applebot-Extended",
-  "PerplexityBot",
   "SemrushBot",
   "AhrefsBot",
   "MJ12bot",
   "DotBot",
+  "Baiduspider",
+  "YandexBot",
+  "Diffbot",
+  "TimpiBot",
+  "YouBot",
 ];
 
 // API routes, auth callbacks, and dynamic OG image generators are not crawlable HTML pages.

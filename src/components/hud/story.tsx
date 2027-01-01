@@ -337,7 +337,7 @@ function Actions({ vendors }: { vendors: string[] }) {
       <span className="mr-1.5">
         <StackPicker suggestions={vendors} side="bottom" />
       </span>
-      <Link href="/brief" className={cls}>
+      <Link href="/brief" prefetch={false} className={cls}>
         <Newspaper className="size-3.5" /> Today&apos;s brief
       </Link>
       <button type="button" onClick={() => setCinema(true)} className={cls} title="An automatic tour of the latest incidents (C)">

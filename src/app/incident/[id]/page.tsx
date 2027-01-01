@@ -311,7 +311,7 @@ async function IncidentView({ id }: { id: string }) {
                 </div>
               </div>
               <div className="mt-4 border-t border-white/[0.06] p-2">
-                <Link href={`/country/${incident.country}`} className={cn(ROW, "text-[13px] text-ink-2 hover:text-ink")}>
+                <Link href={`/country/${incident.country}`} prefetch={false} className={cn(ROW, "text-[13px] text-ink-2 hover:text-ink")}>
                   <span className="flex-1">Everything in {country} this month</span>
                   <ArrowUpRight className="size-3.5 text-ink-4" />
                 </Link>
@@ -336,7 +336,7 @@ async function IncidentView({ id }: { id: string }) {
             <PageSection title="Linked vulnerabilities" id="cves" className="pt-2" aside={incident.cves.length}>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {incident.cves.map((cve) => (
-                  <Link key={cve} href={`/cve/${cve}`} className={`${CHIP} font-mono text-[12px] text-ink`}>
+                  <Link key={cve} href={`/cve/${cve}`} prefetch={false} className={`${CHIP} font-mono text-[12px] text-ink`}>
                     {cve} <ArrowUpRight className="size-3 text-ink-4" />
                   </Link>
                 ))}

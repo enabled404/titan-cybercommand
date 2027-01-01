@@ -7,6 +7,12 @@ import { isAuthorizedCron } from "@/lib/http/cron";
 
 const CVE_ID = /^CVE-\d{4}-\d{4,7}$/i;
 
+// Bulk AI training and SEO spider User-Agents that ignore or hammer dynamic dossier routes (/cve/*, /incident/*,
+// /country/*, /fix/*), triggering uncached ISR builds and Fast Origin Transfer. Major search engines (Googlebot,
+// Bingbot, DuckDuckBot, Applebot) and social link previewers are never blocked.
+const BULK_SCRAPER_UA =
+  /meta-webindexer|meta-externalagent|meta-externalfetcher|gptbot|claudebot|ccbot|amazonbot|bytespider|petalbot|semrushbot|ahrefsbot|mj12bot|dotbot|perplexitybot|diffbot|timpibot|youbot|baiduspider|yandexbot/i;
+
 /** Renders the site's not-found page with a real 404, rather than a streamed page that has already sent 200. */
 function notFound(request: NextRequest) {
   return NextResponse.rewrite(new URL("/_not-found", request.url), { status: 404 });
@@ -36,6 +42,15 @@ export async function proxy(request: NextRequest) {
   // Authenticated scheduled jobs must keep working during a limiter outage.
   const scheduled = path.startsWith("/api/cron/") && isAuthorizedCron(request);
   const lookup = /^\/(?:cve|fix|incident|country)\/[^/]+/.test(path);
+  if (lookup) {
+    const ua = request.headers.get("user-agent") ?? "";
+    if (BULK_SCRAPER_UA.test(ua)) {
+      return new NextResponse("Crawling dynamic dossier routes is disallowed; read /llms.txt or /agents instead.", {
+        status: 403,
+        headers: { "Cache-Control": "public, s-maxage=86400" },
+      });
+    }
+  }
   if ((path.startsWith("/api/") && !scheduled) || lookup) {
     const response = limitResponse(await takeLimits(requestLimits(path, request.method, clientIp(request))));
     if (response) return response;

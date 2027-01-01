@@ -320,7 +320,7 @@ function ItemCard({ verdict, now, locked }: { verdict: Verdict; now: number; loc
         <ul className={cn("border-t", DIVIDER)}>
           {verdict.incidents.map((incident) => (
             <li key={incident.id} className={cn("border-b last:border-b-0", DIVIDER)}>
-              <Link href={`/incident/${incident.id}`} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03] sm:px-5">
+              <Link href={`/incident/${incident.id}`} prefetch={false} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03] sm:px-5">
                 <StatusMark status={incident.status} size={9} className="mt-[5px]" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] leading-snug text-ink">{incident.title}</span>
@@ -334,7 +334,7 @@ function ItemCard({ verdict, now, locked }: { verdict: Verdict; now: number; loc
           ))}
           {verdict.flaws.map((match) => (
             <li key={match.cve} className={cn("border-b last:border-b-0", DIVIDER)}>
-              <Link href={`/cve/${match.cve}`} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03] sm:px-5">
+              <Link href={`/cve/${match.cve}`} prefetch={false} className="group flex items-start gap-3 px-4 py-3 transition-colors hover:bg-white/[0.03] sm:px-5">
                 <span className={cn("mt-[6px] size-[7px] shrink-0 rounded-full", match.kev ? "bg-confirmed" : "bg-reported")} aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 block text-[14px] leading-snug text-ink">{flawName(match, verdict.name)}</span>

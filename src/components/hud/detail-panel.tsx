@@ -393,7 +393,7 @@ export function IncidentPanel({ incident, related }: { incident: Incident; relat
           incident={incident}
           onOpenSocialCard={() => setShareCardOpen(true)}
         />
-        <Link href={`/incident/${incident.id}`} className="mt-4 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
+        <Link href={`/incident/${incident.id}`} prefetch={false} className="mt-4 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
           Open the incident page <ArrowUpRight className="size-3.5" />
         </Link>
       </Section>
@@ -517,7 +517,7 @@ export function CvePanel({ vuln }: { vuln: Vuln }) {
           url={url}
           text={`${vuln.cve}${product ? ` (${product})` : ""}${vuln.kev ? " is being exploited in the wild." : "."} Check if you're affected:`}
         />
-        <Link href={`/cve/${vuln.cve}`} className="mt-4 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
+        <Link href={`/cve/${vuln.cve}`} prefetch={false} className="mt-4 inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">
           Open the CVE page <ArrowUpRight className="size-3.5" />
         </Link>
       </Section>
